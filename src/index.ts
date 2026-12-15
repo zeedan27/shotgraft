@@ -57,3 +57,25 @@ export {
 	SHADOW_PRESETS,
 	ShotSpecSchema,
 } from "./contracts/shot-spec.js";
+export type { AnsiSpan } from "./engine/ansi-parser.js";
+export {
+	MAX_ANSI_TEXT_LENGTH,
+	parseAnsiToLines,
+} from "./engine/ansi-parser.js";
+export type {
+	WarpHomographyOptions,
+	WarpHomographyResult,
+} from "./engine/homography.js";
+export {
+	PERSPECTIVE_QUADS,
+	solveInverseHomographyMatrix,
+	warpHomography,
+} from "./engine/homography.js";
+export type { OklchColor } from "./engine/oklch-palette.js";
+export {
+	extractOklchPalette,
+	MAX_INPUT_PIXELS,
+	oklchToHex,
+	oklchToRgb,
+	rgbToOklch,
+} from "./engine/oklch-palette.js";

@@ -101,13 +101,13 @@
 - **Target code files:** `src/engine/oklch-palette.ts`, `src/engine/homography.ts`, `src/engine/ansi-parser.ts`, `src/index.ts`
 - **Tests:** `tests/engine.test.ts`
 - **Consumes:** `src/contracts/*`, `sharp`
-- **Produces:** `extractOklchPalette(imageBuffer, stopCount?)`, `warpHomography(rgbaBuffer, width, height, quad, options?)`, `PERSPECTIVE_QUADS`, `validateConvexQuad()`, `parseAnsiToLines()`, exported `extractOklchPalette` & `warpHomography` on `src/index.ts`.
+- **Produces:** `extractOklchPalette(imageBuffer, stopCount?)`, `warpHomography(rgbaBuffer, width, height, quad, options?)`, `PERSPECTIVE_QUADS`, `isValidConvexQuad()`, `parseAnsiToLines()`, exported `extractOklchPalette` & `warpHomography` on `src/index.ts`.
 - **Key test cases (literal expectations):** Seeded OKLCH `k-means++` (zero `Math.random()`) produces byte-identical 2/3/4 `#RRGGBB` stops across repeat calls on synthetic multi-band PNG; solid-color image falls back cleanly; `> 64 MP` rejected with `PIXEL_LIMIT_EXCEEDED`; corrupt image rejected with `UNSUPPORTED_FORMAT`; identity quad preserves crisp pixels; `tilt-left`/`tilt-right`/`isometric-float` 2x Lanczos-3 warp produces clean anti-aliased RGBA without NaNs or dark alpha fringes; non-convex/degenerate quad throws `VALIDATION_ERROR`; ANSI SGR parser handles 16/256/24-bit colors, bold/dim/italic, reset, control-char stripping, and `> 32,768` char cap.
-- [ ] Create `architecture/engine.md` SOP
-- [ ] Write failing `tests/engine.test.ts` and verify RED
-- [ ] Implement 4 code files and verify GREEN + `pnpm run check`
-- [ ] Pass Guard the Bar + fresh read-only adversarial review
-- [ ] Flush `task_plan.md`, `progress.md`, and commit Slice 3
+- [x] Create `architecture/engine.md` SOP
+- [x] Write failing `tests/engine.test.ts` and verify RED
+- [x] Implement 4 code files and verify GREEN + `pnpm run check`
+- [x] Pass Guard the Bar + fresh read-only adversarial review
+- [x] Flush `task_plan.md`, `progress.md`, and commit Slice 3
 
 #### Slice 4 — Clean-Room SVG Bezels (12 Frames + `none`), 7 Backgrounds, Clamped Tiled Grain & 4 Shadows _(5 code files)_
 

@@ -115,3 +115,15 @@ Verified installed locally in `C:\Users\Zeedan\.gemini\config\skills` and `C:\Us
 - **Tests:** `tests/security.test.ts` (`8/8` passing; `18/18` total suite passing; TDD RED verified before implementation).
 - **Canonical Check (`pnpm run check`):** `biome check .` (`28` files, `0` errors), `tsc --noEmit` (`0` errors), `vitest run` (`18/18` passed), `tsup` ESM + DTS build (`dist/index.js`, `dist/cli.js`).
 - **Adversarial & Blind Reviews:** Passed Guard the Bar; hardened all findings (`lstatSync` dangling-symlink rejection, XML/CSS escape decoding + root `<svg>` check + non-fragment `href`/`url()`/@import/SMIL blocking in `sanitizeSvgContent`, and FD-bounded chunked reads via `openSync`/`fstatSync` in `readContainedFile`).
+
+---
+
+## Cycle 1 — Phase 3, Slice 3: Engine Math (OKLCH, 2x Lanczos-3 Homography & ANSI) (2026-12-15)
+
+### Implemented & Verified
+
+- **SOP:** [architecture/engine.md](file:///d:/Projects/shotgraft/architecture/engine.md)
+- **Code (4/4 files):** `src/engine/oklch-palette.ts`, `src/engine/homography.ts`, `src/engine/ansi-parser.ts`, `src/index.ts`
+- **Tests:** `tests/engine.test.ts` (`11/11` passing; `29/29` total suite passing; TDD RED verified before implementation).
+- **Canonical Check (`pnpm run check`):** `biome check .` (`33` files, `0` errors), `tsc --noEmit` (`0` errors), `vitest run` (`29/29` passed), `tsup` ESM + DTS build (`dist/index.js`, `dist/cli.js`).
+- **Adversarial Review:** Passed Guard the Bar; fixed all findings (SGR `48;5`/`48;2` background skipping, colon-delimited ECMA-48 CSI parsing `38:2::r:g:b`, preserving extracted centroids when `distinctColors < stopCount`, falsifying multi-band color check in `tests/engine.test.ts`, and `isValidConvexQuad()` naming alignment in `task_plan.md`).
