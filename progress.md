@@ -139,3 +139,15 @@ Verified installed locally in `C:\Users\Zeedan\.gemini\config\skills` and `C:\Us
 - **Tests:** `tests/templates-bezels.test.ts` (`7/7` passing; `36/36` total suite passing; TDD RED verified before implementation).
 - **Canonical Check (`pnpm run check`):** `biome check .` (`40` files, `0` errors), `tsc --noEmit` (`0` errors), `vitest run` (`36/36` passed), `tsup` ESM + DTS build (`dist/index.js`, `dist/cli.js`).
 - **Adversarial Review:** Passed Guard the Bar; fixed all 4 Standards findings (removed redundant dashed line in `split-diff`, removed dead `?? fallback[2]` in `normalizeStops`, added `clampFinite` for all numeric inputs, and fixed `vscode` border contrast under `theme: "light"`).
+
+---
+
+## Cycle 1 — Phase 3, Slice 5: Browser-Portable Scene Builder & Satori Typography Overlay (2026-12-16)
+
+### Implemented & Verified
+
+- **SOP:** [architecture/templates.md](file:///d:/Projects/shotgraft/architecture/templates.md) (Sections 3–5)
+- **Code (5 files):** `src/templates/fonts.ts`, `src/templates/typography-overlay.ts`, `src/templates/scene-builder.ts`, `src/templates/index.ts`, `src/index.ts`
+- **Tests:** `tests/scene-builder.test.ts` (`8/8` passing; `44/44` total suite passing; TDD RED verified before implementation).
+- **Canonical Check (`pnpm run check`):** `biome check .` (`44` files, `0` errors), `tsc --noEmit` (`0` errors), `vitest run` (`44/44` passed across `5` files), `tsup` ESM + DTS build (`dist/index.js`, `dist/cli.js`).
+- **Adversarial Review:** Passed Guard the Bar; resolved all findings (removed barrel import from `scene-builder.ts` by moving `renderBezel` into `scene-builder.ts` so `buildSceneSvg` stays 100% browser-portable with zero Node/Satori imports; added XML/CSS escape decoding + non-fragment `href`/`url()` blocking in `validateAndExtractOverlayInner`; added positive finite dimension validation in `renderTypographyOverlay`; respected `columns: 3` on 3-slot `bento-grid`).

@@ -79,3 +79,17 @@ export {
 	oklchToRgb,
 	rgbToOklch,
 } from "./engine/oklch-palette.js";
+export type {
+	BundledFontAsset,
+	BundledFonts,
+	ResolvedSceneInput,
+	SceneSlot,
+	TypographyBox,
+	TypographyOverlayInput,
+} from "./templates/index.js";
+export {
+	buildSceneSvg,
+	computeTypographyBox,
+	getBundledFonts,
+	renderTypographyOverlay,
+} from "./templates/index.js";

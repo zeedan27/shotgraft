@@ -19,3 +19,30 @@
 - **7 `BackgroundPreset` Values:** `auto-mesh`, `obsidian-matte`, `archival-paper`, `dot-grid`, `cosmic-aurora`, `transparent`, `custom-gradient`.
 - **`resvg` Grain Panic Guard:** `clampGrainOctaves(numOctaves)` enforces `Math.min(9, Math.max(1, Math.trunc(numOctaves)))` (default `3`, fallback `3` on non-finite input). Grain renders as a `128×128` `<pattern>` with `<feTurbulence type="fractalNoise" stitchTiles="stitch" .../>` so full-canvas rendering stays `< 70 ms` in `@resvg/resvg-js` while remaining 100% browser-portable SVG.
 - **4 `ShadowPreset` Values:** `none` (empty defs), `soft`, `studio`, `dramatic` (`<filter>` with `<feDropShadow>` scaled by `shadow.intensity`).
+
+---
+
+## 3. Bundled SIL OFL Font Loader (`fonts.ts`)
+
+- `getBundledFonts()` resolves `assets/fonts/` relative to `import.meta.url` (supporting both `src/templates/` under Vitest/tsx and `dist/` under `tsup`), caches resolved file paths and `ArrayBuffer` slices for:
+  - `sans-regular.ttf` (`Inter`, weight `400`, normal)
+  - `sans-semibold.ttf` (`Inter`, weight `600`, normal)
+  - `mono-regular.ttf` (`Source Code Pro`, weight `400`, normal)
+- Fails loudly with `ShotgraftError("RENDER_ERROR", ...)` if any bundled font is missing.
+
+---
+
+## 4. Satori Flexbox Typography Overlay (`typography-overlay.ts`)
+
+- Restricted strictly to optional `ShotSpec.typography` headers, subtitles, badges, and icons.
+- Returns `""` without invoking `satori` when no badge, title, subtitle, or `iconDataUri` is present.
+- Validates `iconDataUri` via `validateDataImageUri` (`data:image/(png|jpeg|webp|svg+xml);base64,` only; zero external URLs).
+- Renders vector `<path` glyphs via `satori` using `getBundledFonts().satoriFonts` (`embedFont: true`).
+
+---
+
+## 5. Browser-Portable Scene Builder (`scene-builder.ts`)
+
+- `buildSceneSvg(sceneInput)` is 100% synchronous and browser-portable (zero `node:fs`, `node:path`, or `satori` imports).
+- Enforces `width` / `height` bounds (`1..4096`, throwing `VALIDATION_ERROR` on non-positive/non-finite and `PIXEL_LIMIT_EXCEEDED` above `4096`), `numOctaves <= 9`, `validateDataImageUri` on `iconDataUri`, and dangerous-SVG / external-URL rejection on `typographySvg`.
+- Computes deterministic slot rectangles for all 5 `LayoutKind` values (`single`, `hero-banner`, `side-by-side`, `cascade`, `bento-grid`), composing `background → grain → bezels → typography` in deterministic byte-identical SVG output.

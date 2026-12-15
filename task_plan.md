@@ -131,11 +131,11 @@
 - **Consumes:** `src/templates/*`, `src/contracts/*`, `satori`, `assets/fonts/*.ttf`
 - **Produces:** `getBundledFonts()` (cached paths + `ArrayBuffer`s), `renderTypographyOverlay()` (Satori restricted strictly to optional `typography` flexbox headers/badges), `buildSceneSvg(sceneInput)` supporting all 5 `LayoutKind` values (`single`, `hero-banner`, `side-by-side`, `cascade`, `bento-grid`), exported `buildSceneSvg` on `src/index.ts`.
 - **Key test cases (literal expectations):** All 5 layouts produce valid, deterministic, byte-identical browser-portable SVG strings across repeat calls; `typography` overlay emits vector `<path` glyphs via Satori using bundled OFL fonts; `single` frame without `typography` does not invoke Satori; zero `http://`/`https://` URLs anywhere in SVG; `numOctaves <= 9` enforced in final output.
-- [ ] Update `architecture/templates.md` SOP
-- [ ] Write failing `tests/scene-builder.test.ts` and verify RED
-- [ ] Implement 4 code files and verify GREEN + `pnpm run check`
-- [ ] Pass Guard the Bar + fresh read-only adversarial review
-- [ ] Flush `task_plan.md`, `progress.md`, and commit Slice 5
+- [x] Update `architecture/templates.md` SOP
+- [x] Write failing `tests/scene-builder.test.ts` and verify RED
+- [x] Implement 4 code files and verify GREEN + `pnpm run check`
+- [x] Pass Guard the Bar + fresh read-only adversarial review
+- [x] Flush `task_plan.md`, `progress.md`, and commit Slice 5
 
 #### Slice 6 — Core Headless Rendering Pipeline (`renderMockup`, `composeMockup`, `renderHeroBanner`) _(4 code files)_
 
