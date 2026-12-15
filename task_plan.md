@@ -47,13 +47,171 @@
 
 ---
 
-## Macro Blueprint (High-Level Placeholders — Expand Only at Phase Entry)
+## Phase 3: Organization (The 3-Layer Build)
 
-### Phase 3: Organization (The 3-Layer Build)
+### Phase 3 Entry Gate
 
-- Expand Vertical Feature Slices (`<= 5` code files per slice) and run read-only Consistency Audit before writing `src/` code:
-  - Contracts (`src/contracts/`), Security & Path Containment (`src/security/`), OKLCH Palette & 2x Lanczos-3 Homography (`src/engine/`), Clean-Room SVG Bezels & Scene Builder (`src/templates/`), Core Renderer (`renderMockup`, `composeMockup`, `renderHeroBanner`), Stdio MCP Server (`src/mcp/`), CLI & 8-Client Installer (`src/cli/`), and Agent Skill (`skills/shotgraft/SKILL.md`).
-- Run append-only Convergence Audit before Phase 3 Checkpoint.
+- [x] Read all required Phase 3 references (`stack-matrix.md`, `spec-and-convergence.md`, `review-and-quality.md`, `caching-and-scaling.md`, `ai-and-agents.md`) and active core skills (`test-driven-development`, `requesting-code-review`, `verification-before-completion`, `systematic-debugging`) via `read_file`
+- [x] Grounded against installed lockfile & SDK types (`@modelcontextprotocol/sdk@1.32.2`, `@resvg/resvg-js@2.6.2`, `commander@15.1.0`, `satori@0.65.0`, `sharp@0.35.6`, `zod@4.6.7`) and benchmarked `128×128` SVG `<pattern>` `<feTurbulence>` tiling (`65.4 ms` warm on `1600×900`)
+- [x] Completed read-only Pre-Build Consistency Audit (`0 CRITICAL`, `3 HIGH` resolved in plan, `0` unmapped slices — logged in `progress.md`)
+
+### Cross-Slice Seam Contracts, Conventions & Merge vs. Deploy Edges
+
+- **Single Canonical Artifact:** `src/contracts/` owns all Zod v4 schemas (`ShotSpecSchema`, MCP tool schemas, `ShotgraftErrorCode`, `CliJsonEnvelope`). All downstream slices import inferred types (`import type`) from `src/contracts/` with zero hand-written duplicate types and zero `as unknown as` casts.
+- **Toolchain Rules (Protected Configs — Never Edit):** ESM `NodeNext` requires explicit `.js` extensions on all relative imports; `verbatimModuleSyntax: true` requires `import type`; `noUncheckedIndexedAccess: true` requires guarding indexed lookups; Biome enforces tabs, double quotes, and sorted imports.
+- **Icon Purity Seam:** `ShotSpec.typography.iconPath` stores the workspace-relative path for sidecar portability; core functions (`renderMockup`, `composeMockup`, `renderHeroBanner`) accept optional `RenderOptions` (`{ iconSvg?: string; iconBuffer?: Buffer; workspaceRoot?: string }`) so core stays pure in-memory by default while CLI/MCP resolve and sanitize `iconPath` at the boundary.
+- **MCP `G06` Union Guard:** `frame_screenshot` keeps `inputPath` and `ansiText` as flat optional string properties in Zod (zero `anyOf` unions) and validates in the handler that at least one is provided (`VALIDATION_ERROR`).
+- **Merge Blockers (Every Slice):** `pnpm run check` (`lint` + `typecheck` + `test` + `build`) passes with `0` errors; Guard the Bar clean; fresh read-only adversarial review passes (plus blind pass on security/public-contract slices); slice SOP, `task_plan.md`, `progress.md`, and named-file commit flushed before next slice.
+- **Phase 4/5 Release Blockers (Deferred to Phase 4/5):** Full visual output audit across all 12 bezels & dark/light pairs (Phase 4); `gitleaks`, `pnpm audit`, live `apigraft grade --stdio` (`100/100 A+`), GitHub Actions CI workflow (40-char SHAs), and npm release (Phase 5).
+- **Batch Cadence:** Execute `1–2` slices per batch and stop for user review/fresh-chat checkpoint.
+
+### Vertical Feature Slices (`<= 5` Code Files per Slice)
+
+#### Slice 1 — Canonical Contracts, Error Envelopes, Stderr Logger & Preset Catalog _(5 code files)_
+
+- **SOP:** `architecture/contracts.md`
+- **Target code files:** `src/contracts/shot-spec.ts`, `src/contracts/envelopes.ts`, `src/contracts/mcp-tools.ts`, `src/index.ts`, `src/cli.ts`
+- **Tests:** `tests/contracts.test.ts`
+- **Consumes:** `zod`, `commander`
+- **Produces:** `ShotSpecSchema`, `ShotSpec`, `ShotSpecInput`, `CANVAS_DIMENSIONS`, `listPresets()`, `PresetCatalog`, `ShotgraftError`, `ShotgraftErrorCode`, `ERROR_EXIT_CODES`, `CliJsonEnvelope`, `okEnvelope()`, `errorEnvelope()`, `logStderr()`, `MCP_TOOL_DEFINITIONS` (all 5 Zod v4 input schemas + annotations), initial `src/index.ts` exports, working `shotgraft presets [--category <cat>] [--json]` in `src/cli.ts` (so `pnpm run build` passes from Slice 1 with zero stubs).
+- **Key test cases (literal expectations):** `ShotSpecSchema` defaults; `numOctaves: 10` & `0` rejected (`VALIDATION_ERROR`); `width * pixelRatio > 4096` rejected; `preset: "custom"` requires `width`/`height`; non-convex & `|det| <= 1e-6` `perspective.quad` rejected; `listPresets()` literal counts (6 canvas, 13 frame, 7 background, 4 perspective, 4 shadow); `toJsonSchemaCompat` audit of all 5 MCP tools (`G01`–`G16`: zero `anyOf`, explicit `type`/`description`/`enum`, zero prose-enum patterns, token estimate `< 3,000`); `logStderr` redacts home paths & secrets; `shotgraft presets --json` output & exit `0`.
+- [x] Create `architecture/contracts.md` SOP
+- [x] Write failing `tests/contracts.test.ts` and verify RED
+- [x] Implement 5 code files and verify GREEN + `pnpm run check`
+- [x] Pass Guard the Bar + fresh read-only adversarial review (blind pass on public contract)
+- [x] Flush `task_plan.md`, `progress.md`, and commit Slice 1
+
+#### Slice 2 — Security Boundary: Portable Path Containment, SVG/Input Sanitizer & Atomic Disk I/O _(4 code files)_
+
+- **SOP:** `architecture/security.md`
+- **Target code files:** `src/security/path-containment.ts`, `src/security/input-guard.ts`, `src/security/atomic-fs.ts`, `src/security/index.ts`
+- **Tests:** `tests/security.test.ts`
+- **Consumes:** `src/contracts/shot-spec.ts`, `src/contracts/envelopes.ts`
+- **Produces:** `resolveContainedPath()`, `assertNoExternalResources()`, `sanitizeSvgContent()`, `assertFileSizeWithinLimit()`, `escapeXml()`, `readContainedFile()`, `writeFileAtomic()`, `readShotSpecSidecar()`.
+- **Key test cases (literal expectations):** Rejects `../escape`, symlink outside workspace, sibling-prefix `/work/app2` vs `/work/app`, Windows reserved names (`CON`, `NUL`, `COM1.png`, `LPT9`), trailing dot/space, NTFS ADS (`file.png:stream`) with `PATH_CONTAINMENT_ERROR` (exit `3`); rejects `http://`/`https://`, SVG `<!DOCTYPE`, `<!ENTITY`, `<script`, `<foreignObject`, `onload=`, external `href` with `EXTERNAL_RESOURCE_BLOCKED` (exit `3`); rejects `> 25 MB` with `PIXEL_LIMIT_EXCEEDED` (exit `3`); `writeFileAtomic` creates sibling temp (`0o600`), renames atomically, and preserves prior file on error; `readShotSpecSidecar` rejects invalid JSON/schema with `VALIDATION_ERROR` (exit `2`).
+- [ ] Create `architecture/security.md` SOP
+- [ ] Write failing `tests/security.test.ts` and verify RED
+- [ ] Implement 4 code files and verify GREEN + `pnpm run check`
+- [ ] Pass Guard the Bar + fresh read-only adversarial review (blind pass on security boundary)
+- [ ] Flush `task_plan.md`, `progress.md`, and commit Slice 2
+
+#### Slice 3 — Perceptual OKLCH Palette Extractor, 2x Lanczos-3 Homography & ANSI Parser _(4 code files)_
+
+- **SOP:** `architecture/engine.md`
+- **Target code files:** `src/engine/oklch-palette.ts`, `src/engine/homography.ts`, `src/engine/ansi-parser.ts`, `src/index.ts`
+- **Tests:** `tests/engine.test.ts`
+- **Consumes:** `src/contracts/*`, `sharp`
+- **Produces:** `extractOklchPalette(imageBuffer, stopCount?)`, `warpHomography(rgbaBuffer, width, height, quad, options?)`, `PERSPECTIVE_QUADS`, `validateConvexQuad()`, `parseAnsiToLines()`, exported `extractOklchPalette` & `warpHomography` on `src/index.ts`.
+- **Key test cases (literal expectations):** Seeded OKLCH `k-means++` (zero `Math.random()`) produces byte-identical 2/3/4 `#RRGGBB` stops across repeat calls on synthetic multi-band PNG; solid-color image falls back cleanly; `> 64 MP` rejected with `PIXEL_LIMIT_EXCEEDED`; corrupt image rejected with `UNSUPPORTED_FORMAT`; identity quad preserves crisp pixels; `tilt-left`/`tilt-right`/`isometric-float` 2x Lanczos-3 warp produces clean anti-aliased RGBA without NaNs or dark alpha fringes; non-convex/degenerate quad throws `VALIDATION_ERROR`; ANSI SGR parser handles 16/256/24-bit colors, bold/dim/italic, reset, control-char stripping, and `> 32,768` char cap.
+- [ ] Create `architecture/engine.md` SOP
+- [ ] Write failing `tests/engine.test.ts` and verify RED
+- [ ] Implement 4 code files and verify GREEN + `pnpm run check`
+- [ ] Pass Guard the Bar + fresh read-only adversarial review
+- [ ] Flush `task_plan.md`, `progress.md`, and commit Slice 3
+
+#### Slice 4 — Clean-Room SVG Bezels (12 Frames + `none`), 7 Backgrounds, Clamped Tiled Grain & 4 Shadows _(5 code files)_
+
+- **SOP:** `architecture/templates.md`
+- **Target code files:** `src/templates/types.ts`, `src/templates/bezels-desktop.ts`, `src/templates/bezels-terminal-mobile.ts`, `src/templates/backgrounds.ts`, `src/templates/index.ts`
+- **Tests:** `tests/templates-bezels.test.ts`
+- **Consumes:** `src/contracts/shot-spec.ts`, `src/security/input-guard.ts` (`escapeXml`), `src/engine/ansi-parser.ts`
+- **Produces:** Clean-room SVG generators for all 13 `FrameStyle` values (`none`, `macos-dark`, `macos-light`, `glass`, `browser-arc`, `browser-chrome`, `terminal-ghostty`, `terminal-macos`, `vscode`, `split-diff`, `phone-pro`, `android-pixel`, `tablet`), all 7 `BackgroundPreset` values, `128×128` `<pattern>` tiled `<feTurbulence stitchTiles="stitch">` grain with dual `Math.min(9, Math.max(1, Math.trunc(numOctaves)))` clamp and deterministic `seed`, and all 4 `ShadowPreset` layers.
+- **Key test cases (literal expectations):** Every one of 13 `FrameStyle`, 7 `BackgroundPreset`, and 4 `ShadowPreset` values renders valid SVG fragments; `frame.url` and `frame.title` containing `<script>&"` are XML-escaped; `split-diff` renders custom `splitLabels`; `terminal-ghostty`/`terminal-macos` render ANSI lines as SVG `<text>`/`<tspan>` without Satori; direct call with `numOctaves: 25` clamps output attribute to `numOctaves="9"`; zero `Math.random()`.
+- [ ] Create `architecture/templates.md` SOP
+- [ ] Write failing `tests/templates-bezels.test.ts` and verify RED
+- [ ] Implement 5 code files and verify GREEN + `pnpm run check`
+- [ ] Pass Guard the Bar + fresh read-only adversarial review
+- [ ] Flush `task_plan.md`, `progress.md`, and commit Slice 4
+
+#### Slice 5 — Browser-Portable Scene Builder (`buildSceneSvg`) & Satori Flexbox Typography Overlay _(4 code files)_
+
+- **SOP:** `architecture/templates.md` (append layout & Satori overlay section)
+- **Target code files:** `src/templates/fonts.ts`, `src/templates/typography-overlay.ts`, `src/templates/scene-builder.ts`, `src/index.ts`
+- **Tests:** `tests/scene-builder.test.ts`
+- **Consumes:** `src/templates/*`, `src/contracts/*`, `satori`, `assets/fonts/*.ttf`
+- **Produces:** `getBundledFonts()` (cached paths + `ArrayBuffer`s), `renderTypographyOverlay()` (Satori restricted strictly to optional `typography` flexbox headers/badges), `buildSceneSvg(sceneInput)` supporting all 5 `LayoutKind` values (`single`, `hero-banner`, `side-by-side`, `cascade`, `bento-grid`), exported `buildSceneSvg` on `src/index.ts`.
+- **Key test cases (literal expectations):** All 5 layouts produce valid, deterministic, byte-identical browser-portable SVG strings across repeat calls; `typography` overlay emits vector `<path` glyphs via Satori using bundled OFL fonts; `single` frame without `typography` does not invoke Satori; zero `http://`/`https://` URLs anywhere in SVG; `numOctaves <= 9` enforced in final output.
+- [ ] Update `architecture/templates.md` SOP
+- [ ] Write failing `tests/scene-builder.test.ts` and verify RED
+- [ ] Implement 4 code files and verify GREEN + `pnpm run check`
+- [ ] Pass Guard the Bar + fresh read-only adversarial review
+- [ ] Flush `task_plan.md`, `progress.md`, and commit Slice 5
+
+#### Slice 6 — Core Headless Rendering Pipeline (`renderMockup`, `composeMockup`, `renderHeroBanner`) _(4 code files)_
+
+- **SOP:** `architecture/renderer.md`
+- **Target code files:** `src/renderer/rasterizer.ts`, `src/renderer/pipeline.ts`, `src/renderer/readme-assets.ts`, `src/index.ts`
+- **Tests:** `tests/renderer.test.ts`
+- **Consumes:** `src/contracts/*`, `src/security/input-guard.ts`, `src/engine/*`, `src/templates/*`, `@resvg/resvg-js`, `sharp`
+- **Produces:** `rasterizeSvgToPng()` (`loadSystemFonts: false`, bundled `fontFiles`, `<= 4096` guard), `renderMockup()`, `composeMockup()`, `renderHeroBanner()`, `renderDarkLightPair()`, `generatePictureMarkdown()`, `canonicalizeShotSpecJson()`, completing the full `src/index.ts` public API.
+- **Key test cases (literal expectations):** Real PNG output (`89504e47`) with exact pixel dimensions at `pixelRatio: 1` and `2`; `auto-mesh` extracts deterministic `paletteStops`; all 3 perspective presets (`tilt-left`, `tilt-right`, `isometric-float`) invoke `warpHomography` and produce crisp PNGs; `composeMockup` renders 2–4 inputs across `side-by-side`/`cascade`/`bento-grid`; `renderHeroBanner` produces `1600×500` PNG; repeat calls produce identical `svgString`, `paletteStops`, and canonical `.shotspec.json`; warm 2D render on `1920×1080` completes `<= 200 ms` and warm 3D render completes `<= 500 ms`; pure in-memory with zero disk writes.
+- [ ] Create `architecture/renderer.md` SOP
+- [ ] Write failing `tests/renderer.test.ts` and verify RED
+- [ ] Implement 4 code files and verify GREEN + `pnpm run check`
+- [ ] Pass Guard the Bar + fresh read-only adversarial review (blind pass on public API seam)
+- [ ] Flush `task_plan.md`, `progress.md`, and commit Slice 6
+
+#### Slice 7 — Stdio MCP Server (`shotgraft mcp` — 5 `G01`–`G16`-Compliant Tools) _(4 code files)_
+
+- **SOP:** `architecture/mcp.md`
+- **Target code files:** `src/mcp/handlers.ts`, `src/mcp/server.ts`, `src/mcp/index.ts`, `src/cli.ts`
+- **Tests:** `tests/mcp.test.ts`
+- **Consumes:** `src/contracts/mcp-tools.ts`, `src/security/*`, `src/renderer/*`, `@modelcontextprotocol/sdk`
+- **Produces:** `createShotgraftMcpServer()`, `startStdioMcpServer()`, 5 registered MCP tools (`frame_screenshot`, `create_hero_banner`, `compose_layout`, `beautify_readme`, `list_presets`), `shotgraft mcp` CLI command.
+- **Key test cases (literal expectations):** MCP `tools/list` returns exactly 5 tools passing all `G01`–`G16` rules (`estimatedTokens < 3,000`, `list_presets.annotations.readOnlyHint === true`, zero `anyOf`); `frame_screenshot` works for both `inputPath` and `ansiText` and rejects missing both with `VALIDATION_ERROR`; `create_hero_banner`, `compose_layout`, and `beautify_readme` write atomic PNGs + `.shotspec.json` sidecars + GitHub `<picture>` Markdown; path traversal and `https://` inputs return `isError: true` with `PATH_CONTAINMENT_ERROR` / `EXTERNAL_RESOURCE_BLOCKED` and zero files written; `stdout` contains strictly valid JSON-RPC frames with zero stray logs.
+- [ ] Create `architecture/mcp.md` SOP
+- [ ] Write failing `tests/mcp.test.ts` and verify RED
+- [ ] Implement 4 code files and verify GREEN + `pnpm run check`
+- [ ] Pass Guard the Bar + fresh read-only adversarial review (blind pass on MCP tool/security boundary)
+- [ ] Flush `task_plan.md`, `progress.md`, and commit Slice 7
+
+#### Slice 8 — CLI Render & Hero Commands (`shotgraft render` & `shotgraft hero`) _(3 code files)_
+
+- **SOP:** `architecture/cli.md`
+- **Target code files:** `src/cli/render-command.ts`, `src/cli/hero-command.ts`, `src/cli.ts`
+- **Tests:** `tests/cli-render.test.ts`
+- **Consumes:** `src/contracts/*`, `src/security/*`, `src/renderer/*`, `commander`
+- **Produces:** `shotgraft render <inputOrSpec...> [--out] [--frame] [--bg] [--canvas] [--perspective] [--theme] [--padding] [--title] [--url] [--dark-light] [--sidecar] [--json]` and `shotgraft hero --title [--subtitle] [--badge] [--icon] [--out] [--bg] [--canvas] [--theme] [--sidecar] [--json]`.
+- **Key test cases (literal expectations):** Single-image render + `--sidecar` + deterministic sidecar `.shotspec.json` replay; multi-image `composeMockup`; `--dark-light` writes `-dark.png`, `-light.png`, `.shotspec.json`, and returns `<picture>` Markdown in `--json`; `hero` with sanitized SVG `--icon`; exact exit codes (`0` success, `1` `FILE_NOT_FOUND`/`RENDER_ERROR`, `2` `VALIDATION_ERROR`, `3` `PATH_CONTAINMENT_ERROR`/`EXTERNAL_RESOURCE_BLOCKED`/`PIXEL_LIMIT_EXCEEDED`) and structured `CliJsonEnvelope` on `--json`.
+- [ ] Create `architecture/cli.md` SOP
+- [ ] Write failing `tests/cli-render.test.ts` and verify RED
+- [ ] Implement 3 code files and verify GREEN + `pnpm run check`
+- [ ] Pass Guard the Bar + fresh read-only adversarial review
+- [ ] Flush `task_plan.md`, `progress.md`, and commit Slice 8
+
+#### Slice 9 — Safe 8-Client MCP Installer (`shotgraft install`) _(4 code files)_
+
+- **SOP:** `architecture/installer.md`
+- **Target code files:** `src/install/clients.ts`, `src/install/config-patcher.ts`, `src/install/installer.ts`, `src/cli.ts`
+- **Tests:** `tests/installer.test.ts`
+- **Consumes:** `src/contracts/envelopes.ts`, `src/security/atomic-fs.ts`, `commander`
+- **Produces:** `SUPPORTED_CLIENTS` (8 clients: `claude-code`, `claude-desktop`, `cursor`, `vscode`, `gemini-cli`, `codex`, `windsurf`, `cline`), safe JSON & TOML patcher, `installMcpClient()`, `shotgraft install --client <client|all> [--server-name] [--command] [--dry-run] [--json]`.
+- **Key test cases (literal expectations):** Installs cleanly into isolated temp homes for all 8 clients + `--client all`; preserves unrelated JSON keys and Codex TOML tables/comments; creates `.bak` before mutating existing files; repeat identical run returns `changed: false`; `--dry-run` touches zero files; rejects `__proto__`, `constructor`, `prototype`, control chars, and TOML bracket/newline injection without mutating disk.
+- [ ] Create `architecture/installer.md` SOP
+- [ ] Write failing `tests/installer.test.ts` and verify RED
+- [ ] Implement 4 code files and verify GREEN + `pnpm run check`
+- [ ] Pass Guard the Bar + fresh read-only adversarial review (blind pass on config patcher)
+- [ ] Flush `task_plan.md`, `progress.md`, and commit Slice 9
+
+#### Slice 10 — Agent Skill (`skills/shotgraft/SKILL.md`) & Compiled-Binary E2E Integration Suite _(1 deliverable file + E2E test)_
+
+- **SOP:** `architecture/skill.md`
+- **Target files:** `skills/shotgraft/SKILL.md`, `tests/e2e-integration.test.ts`
+- **Consumes:** Built `dist/index.js`, `dist/cli.js`, `assets/fonts/*`, `skills/shotgraft/SKILL.md`
+- **Produces:** Packaged `skills/shotgraft/SKILL.md` + compiled-binary E2E verification covering `dist/cli.js` cold start (`<= 500 ms`), `render`, `hero`, `presets`, `install --dry-run`, live stdio MCP JSON-RPC roundtrip over `dist/cli.js mcp`, and live negative-path CLI error envelope + `stderr` JSON log proof.
+- [ ] Create `architecture/skill.md` SOP
+- [ ] Write failing `tests/e2e-integration.test.ts` and verify RED
+- [ ] Author `skills/shotgraft/SKILL.md` and verify GREEN + `pnpm run check`
+- [ ] Pass Guard the Bar + fresh read-only adversarial review
+- [ ] Flush `task_plan.md`, `progress.md`, and commit Slice 10
+
+### Pre-Checkpoint Convergence Audit (Append-Only)
+
+- [ ] Run Convergence Audit (`references/spec-and-convergence.md`, Section 5) across `src/`, `tests/`, `skills/` against `AGENTS.md`, `findings.md`, `architecture/schemas.md`, and `task_plan.md`; record `Converged` in `progress.md` (or append `### Phase 3 Convergence Slices` if gaps exist) and STOP at Phase 3 Checkpoint
+
+---
+
+## Remaining Phases (Expand Only at Phase Entry)
 
 ### Phase 4: Polish _(Headless Quality & Output Audit)_
 

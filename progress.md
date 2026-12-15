@@ -70,3 +70,36 @@ Verified installed locally in `C:\Users\Zeedan\.gemini\config\skills` and `C:\Us
 - `satori` flexbox overlay with bundled `sans-semibold.ttf`: `<svg` with `<path` glyph outlines (OK)
 - `@modelcontextprotocol/sdk` & `commander` imports + atomic `fs.renameSync` + `stderr`-only JSON logging: OK
 - Zero files in `src/`, `tools/`, or `tests/` (`False`, `False`, `False`).
+
+---
+
+## Cycle 1 — Phase 3 Entry: Expanded Plan & Pre-Build Consistency Audit (2026-12-15)
+
+### Phase 3 Skills & Empirical Grounding Loaded
+
+- Read all required Phase 3 references (`stack-matrix.md`, `spec-and-convergence.md`, `review-and-quality.md`, `caching-and-scaling.md`, `ai-and-agents.md`) and active core skills (`test-driven-development`, `requesting-code-review`, `verification-before-completion`, `systematic-debugging`) via `read_file`.
+- Grounded against installed lockfile & SDK types (`@modelcontextprotocol/sdk@1.32.2`, `@resvg/resvg-js@2.6.2`, `commander@15.1.0`, `satori@0.65.0`, `sharp@0.35.6`, `zod@4.6.7`).
+- Benchmarked `@resvg/resvg-js@2.6.2` `128×128` SVG `<pattern>` `<feTurbulence stitchTiles="stitch">` on `1600×900`: `69.2 ms` cold / `65.4 ms` warm (resolving Phase 2's `550 ms` full-canvas `feTurbulence` bottleneck while remaining 100% browser-portable SVG).
+- Verified `@modelcontextprotocol/sdk@1.32.2` `toJsonSchemaCompat` with `zod@4.6.7` emits clean `G01`–`G16`-compliant JSON Schema (`type`, `description`, `enum`, zero `anyOf`).
+
+### Pre-Build Consistency Audit (Strictly Read-Only)
+
+- **Result:** `0 CRITICAL`, `3 HIGH` resolved in `task_plan.md`, `0` unmapped slices.
+  1. `HIGH` (`tsup` dual entrypoint `src/index.ts` + `src/cli.ts` in `pnpm run build`) → Slice 1 delivers real `src/index.ts` + working `shotgraft presets` in `src/cli.ts` (zero stubs).
+  2. `HIGH` (`ShotSpec.typography.iconPath` vs. pure in-memory core) → resolved via optional `RenderOptions` (`iconSvg` / `iconBuffer` / explicit `workspaceRoot`).
+  3. `HIGH` (full-canvas `feTurbulence` `550 ms` > `200 ms` threshold) → resolved via `128×128` tiled SVG `<pattern>` grain (`65.4 ms` warm).
+  4. Guarded `frame_screenshot` (`inputPath` OR `ansiText`) as flat optional Zod fields + handler validation to preserve `G06` zero-`anyOf` compliance.
+- **Halt Status:** Stopped before Slice 1 per user request; zero files in `src/`, `tools/`, or `tests/`.
+
+---
+
+## Cycle 1 — Phase 3, Slice 1: Canonical Contracts, Envelopes & Presets CLI (2026-12-15)
+
+### Implemented & Verified
+
+- **SOP:** [architecture/contracts.md](file:///d:/Projects/shotgraft/architecture/contracts.md)
+- **Code (5/5 files):** `src/contracts/shot-spec.ts`, `src/contracts/envelopes.ts`, `src/contracts/mcp-tools.ts`, `src/index.ts`, `src/cli.ts`
+- **Tests:** `tests/contracts.test.ts` (`10/10` passing; TDD RED verified before implementation).
+- **Canonical Check (`pnpm run check`):** `biome check .` (`22` files, `0` errors), `tsc --noEmit` (`0` errors), `vitest run` (`10/10` passed), `tsup` ESM + DTS build (`dist/index.js`, `dist/cli.js`).
+- **Compiled CLI Smoke:** `node dist/cli.js presets --category frame --json` exited `0` with `{ "ok": true, "data": { "frame": [13 items] } }`.
+- **Adversarial & Blind Reviews:** Passed Guard the Bar; fixed all 5 review findings (`errorEnvelope` redaction on `ShotgraftError`, `logStderr` `Error` serialization & reserved-key protection, `FrameScreenshotInputSchema` requiring `inputPath` or `ansiText`, `CommanderError` bare-help/duplicate-stderr handling, and Windows case-insensitive `isExecutedDirectly` check).
