@@ -1,0 +1,19 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Build & Dependencies
+node_modules/
+dist/
+.next/
+coverage/
+
+# Intermediates & Recon
+.tmp/
+.taste-skill/
+*.har
+cookies.json
+
+# Worktrees
+.worktrees/
