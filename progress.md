@@ -127,3 +127,15 @@ Verified installed locally in `C:\Users\Zeedan\.gemini\config\skills` and `C:\Us
 - **Tests:** `tests/engine.test.ts` (`11/11` passing; `29/29` total suite passing; TDD RED verified before implementation).
 - **Canonical Check (`pnpm run check`):** `biome check .` (`33` files, `0` errors), `tsc --noEmit` (`0` errors), `vitest run` (`29/29` passed), `tsup` ESM + DTS build (`dist/index.js`, `dist/cli.js`).
 - **Adversarial Review:** Passed Guard the Bar; fixed all findings (SGR `48;5`/`48;2` background skipping, colon-delimited ECMA-48 CSI parsing `38:2::r:g:b`, preserving extracted centroids when `distinctColors < stopCount`, falsifying multi-band color check in `tests/engine.test.ts`, and `isValidConvexQuad()` naming alignment in `task_plan.md`).
+
+---
+
+## Cycle 1 — Phase 3, Slice 4: Clean-Room SVG Bezels, Backgrounds, Grain & Shadows (2026-12-16)
+
+### Implemented & Verified
+
+- **SOP:** [architecture/templates.md](file:///d:/Projects/shotgraft/architecture/templates.md)
+- **Code (5/5 files):** `src/templates/types.ts`, `src/templates/bezels-desktop.ts`, `src/templates/bezels-terminal-mobile.ts`, `src/templates/backgrounds.ts`, `src/templates/index.ts`
+- **Tests:** `tests/templates-bezels.test.ts` (`7/7` passing; `36/36` total suite passing; TDD RED verified before implementation).
+- **Canonical Check (`pnpm run check`):** `biome check .` (`40` files, `0` errors), `tsc --noEmit` (`0` errors), `vitest run` (`36/36` passed), `tsup` ESM + DTS build (`dist/index.js`, `dist/cli.js`).
+- **Adversarial Review:** Passed Guard the Bar; fixed all 4 Standards findings (removed redundant dashed line in `split-diff`, removed dead `?? fallback[2]` in `normalizeStops`, added `clampFinite` for all numeric inputs, and fixed `vscode` border contrast under `theme: "light"`).

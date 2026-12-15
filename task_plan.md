@@ -117,11 +117,11 @@
 - **Consumes:** `src/contracts/shot-spec.ts`, `src/security/input-guard.ts` (`escapeXml`), `src/engine/ansi-parser.ts`
 - **Produces:** Clean-room SVG generators for all 13 `FrameStyle` values (`none`, `macos-dark`, `macos-light`, `glass`, `browser-arc`, `browser-chrome`, `terminal-ghostty`, `terminal-macos`, `vscode`, `split-diff`, `phone-pro`, `android-pixel`, `tablet`), all 7 `BackgroundPreset` values, `128×128` `<pattern>` tiled `<feTurbulence stitchTiles="stitch">` grain with dual `Math.min(9, Math.max(1, Math.trunc(numOctaves)))` clamp and deterministic `seed`, and all 4 `ShadowPreset` layers.
 - **Key test cases (literal expectations):** Every one of 13 `FrameStyle`, 7 `BackgroundPreset`, and 4 `ShadowPreset` values renders valid SVG fragments; `frame.url` and `frame.title` containing `<script>&"` are XML-escaped; `split-diff` renders custom `splitLabels`; `terminal-ghostty`/`terminal-macos` render ANSI lines as SVG `<text>`/`<tspan>` without Satori; direct call with `numOctaves: 25` clamps output attribute to `numOctaves="9"`; zero `Math.random()`.
-- [ ] Create `architecture/templates.md` SOP
-- [ ] Write failing `tests/templates-bezels.test.ts` and verify RED
-- [ ] Implement 5 code files and verify GREEN + `pnpm run check`
-- [ ] Pass Guard the Bar + fresh read-only adversarial review
-- [ ] Flush `task_plan.md`, `progress.md`, and commit Slice 4
+- [x] Create `architecture/templates.md` SOP
+- [x] Write failing `tests/templates-bezels.test.ts` and verify RED
+- [x] Implement 5 code files and verify GREEN + `pnpm run check`
+- [x] Pass Guard the Bar + fresh read-only adversarial review
+- [x] Flush `task_plan.md`, `progress.md`, and commit Slice 4
 
 #### Slice 5 — Browser-Portable Scene Builder (`buildSceneSvg`) & Satori Flexbox Typography Overlay _(4 code files)_
 
