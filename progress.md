@@ -103,3 +103,15 @@ Verified installed locally in `C:\Users\Zeedan\.gemini\config\skills` and `C:\Us
 - **Canonical Check (`pnpm run check`):** `biome check .` (`22` files, `0` errors), `tsc --noEmit` (`0` errors), `vitest run` (`10/10` passed), `tsup` ESM + DTS build (`dist/index.js`, `dist/cli.js`).
 - **Compiled CLI Smoke:** `node dist/cli.js presets --category frame --json` exited `0` with `{ "ok": true, "data": { "frame": [13 items] } }`.
 - **Adversarial & Blind Reviews:** Passed Guard the Bar; fixed all 5 review findings (`errorEnvelope` redaction on `ShotgraftError`, `logStderr` `Error` serialization & reserved-key protection, `FrameScreenshotInputSchema` requiring `inputPath` or `ansiText`, `CommanderError` bare-help/duplicate-stderr handling, and Windows case-insensitive `isExecutedDirectly` check).
+
+---
+
+## Cycle 1 — Phase 3, Slice 2: Security Boundary (2026-12-15)
+
+### Implemented & Verified
+
+- **SOP:** [architecture/security.md](file:///d:/Projects/shotgraft/architecture/security.md)
+- **Code (4/4 files):** `src/security/path-containment.ts`, `src/security/input-guard.ts`, `src/security/atomic-fs.ts`, `src/security/index.ts`
+- **Tests:** `tests/security.test.ts` (`8/8` passing; `18/18` total suite passing; TDD RED verified before implementation).
+- **Canonical Check (`pnpm run check`):** `biome check .` (`28` files, `0` errors), `tsc --noEmit` (`0` errors), `vitest run` (`18/18` passed), `tsup` ESM + DTS build (`dist/index.js`, `dist/cli.js`).
+- **Adversarial & Blind Reviews:** Passed Guard the Bar; hardened all findings (`lstatSync` dangling-symlink rejection, XML/CSS escape decoding + root `<svg>` check + non-fragment `href`/`url()`/@import/SMIL blocking in `sanitizeSvgContent`, and FD-bounded chunked reads via `openSync`/`fstatSync` in `readContainedFile`).

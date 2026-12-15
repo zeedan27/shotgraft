@@ -89,11 +89,11 @@
 - **Consumes:** `src/contracts/shot-spec.ts`, `src/contracts/envelopes.ts`
 - **Produces:** `resolveContainedPath()`, `assertNoExternalResources()`, `sanitizeSvgContent()`, `assertFileSizeWithinLimit()`, `escapeXml()`, `readContainedFile()`, `writeFileAtomic()`, `readShotSpecSidecar()`.
 - **Key test cases (literal expectations):** Rejects `../escape`, symlink outside workspace, sibling-prefix `/work/app2` vs `/work/app`, Windows reserved names (`CON`, `NUL`, `COM1.png`, `LPT9`), trailing dot/space, NTFS ADS (`file.png:stream`) with `PATH_CONTAINMENT_ERROR` (exit `3`); rejects `http://`/`https://`, SVG `<!DOCTYPE`, `<!ENTITY`, `<script`, `<foreignObject`, `onload=`, external `href` with `EXTERNAL_RESOURCE_BLOCKED` (exit `3`); rejects `> 25 MB` with `PIXEL_LIMIT_EXCEEDED` (exit `3`); `writeFileAtomic` creates sibling temp (`0o600`), renames atomically, and preserves prior file on error; `readShotSpecSidecar` rejects invalid JSON/schema with `VALIDATION_ERROR` (exit `2`).
-- [ ] Create `architecture/security.md` SOP
-- [ ] Write failing `tests/security.test.ts` and verify RED
-- [ ] Implement 4 code files and verify GREEN + `pnpm run check`
-- [ ] Pass Guard the Bar + fresh read-only adversarial review (blind pass on security boundary)
-- [ ] Flush `task_plan.md`, `progress.md`, and commit Slice 2
+- [x] Create `architecture/security.md` SOP
+- [x] Write failing `tests/security.test.ts` and verify RED
+- [x] Implement 4 code files and verify GREEN + `pnpm run check`
+- [x] Pass Guard the Bar + fresh read-only adversarial review (blind pass on security boundary)
+- [x] Flush `task_plan.md`, `progress.md`, and commit Slice 2
 
 #### Slice 3 — Perceptual OKLCH Palette Extractor, 2x Lanczos-3 Homography & ANSI Parser _(4 code files)_
 
