@@ -187,11 +187,11 @@
 - **Consumes:** `src/contracts/envelopes.ts`, `src/security/atomic-fs.ts`, `commander`
 - **Produces:** `SUPPORTED_CLIENTS` (8 clients: `claude-code`, `claude-desktop`, `cursor`, `vscode`, `gemini-cli`, `codex`, `windsurf`, `cline`), safe JSON & TOML patcher, `installMcpClient()`, `shotgraft install --client <client|all> [--server-name] [--command] [--dry-run] [--json]`.
 - **Key test cases (literal expectations):** Installs cleanly into isolated temp homes for all 8 clients + `--client all`; preserves unrelated JSON keys and Codex TOML tables/comments; creates `.bak` before mutating existing files; repeat identical run returns `changed: false`; `--dry-run` touches zero files; rejects `__proto__`, `constructor`, `prototype`, control chars, and TOML bracket/newline injection without mutating disk.
-- [ ] Create `architecture/installer.md` SOP
-- [ ] Write failing `tests/installer.test.ts` and verify RED
-- [ ] Implement 4 code files and verify GREEN + `pnpm run check`
-- [ ] Pass Guard the Bar + fresh read-only adversarial review (blind pass on config patcher)
-- [ ] Flush `task_plan.md`, `progress.md`, and commit Slice 9
+- [x] Create `architecture/installer.md` SOP
+- [x] Write failing `tests/installer.test.ts` and verify RED
+- [x] Implement 4 code files and verify GREEN + `pnpm run check`
+- [x] Pass Guard the Bar + fresh read-only adversarial review (blind pass on config patcher)
+- [x] Flush `task_plan.md`, `progress.md`, and commit Slice 9
 
 #### Slice 10 — Agent Skill (`skills/shotgraft/SKILL.md`) & Compiled-Binary E2E Integration Suite _(1 deliverable file + E2E test)_
 

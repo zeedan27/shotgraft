@@ -190,3 +190,16 @@ Verified installed locally in `C:\Users\Zeedan\.gemini\config\skills` and `C:\Us
 - **Compiled CLI Help Smoke (`node dist/cli.js render --help` & `hero --help`):** Exit `0` with all documented options.
 - **Canonical Check (`pnpm run check`):** `biome check .` (`58` files, `0` errors), `tsc --noEmit` (`0` errors), `vitest run` (`65/65` passed across `8` files), `tsup` ESM + DTS build (`dist/cli.js`, `dist/index.js`).
 - **Adversarial Review:** `NO CRITICAL/HIGH FINDINGS`; resolved MEDIUM (`parsePadding` `/^\d+$/` check rejecting `""`/`"   "`, and rejecting `--dark-light` during `.shotspec.json` sidecar replay with `VALIDATION_ERROR`).
+
+---
+
+## Cycle 1 — Phase 3, Slice 9: Safe 8-Client MCP Installer (`shotgraft install`) (2026-12-16)
+
+### Implemented & Verified
+
+- **SOP:** [architecture/installer.md](file:///d:/Projects/shotgraft/architecture/installer.md)
+- **Code (4 files):** `src/install/clients.ts`, `src/install/config-patcher.ts`, `src/install/installer.ts`, `src/cli.ts` (`shotgraft install`)
+- **Tests:** `tests/installer.test.ts` (`8/8` passing; `73/73` total suite passing; TDD RED verified before implementation).
+- **Compiled CLI Smoke:** `node dist/cli.js install --help` (`0`), `node dist/cli.js install --client all --dry-run --json` (`0`, 8 clients), `node dist/cli.js install --client cursor --server-name __proto__ --json` (`2`, `VALIDATION_ERROR`).
+- **Canonical Check (`pnpm run check`):** `biome check .` (`63` files, `0` errors), `tsc --noEmit` (`0` errors), `vitest run` (`73/73` passed across `9` files), `tsup` ESM + DTS build (`dist/cli.js`, `dist/index.js`).
+- **Adversarial & Blind Config-Patcher Reviews:** Passed Guard the Bar; resolved all findings (two-pass fail-closed `--client all` atomicity in `installer.ts`, `INSTALL_ERROR` wrapping around `readFileSync`/`writeFileAtomic`, `rootKey` identifier validation, `[[array_of_tables]]` boundary stop, multi-line TOML `args` span replacement, conflicting dotted/inline TOML key rejection, and expanded negative-path tests).

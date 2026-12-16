@@ -22,6 +22,8 @@ import {
 	PRESET_CATEGORIES,
 	type PresetCategory,
 } from "./contracts/shot-spec.js";
+import { SUPPORTED_CLIENTS } from "./install/clients.js";
+import { installMcpClient } from "./install/installer.js";
 import { startStdioMcpServer } from "./mcp/index.js";
 
 export interface CliIo {
@@ -175,6 +177,49 @@ export function createCli(
 					: undefined,
 			});
 		});
+
+	program
+		.command("install")
+		.description("Register shotgraft MCP server in local AI client configs")
+		.requiredOption(
+			"--client <client>",
+			`Target MCP client (${SUPPORTED_CLIENTS.join(", ")}, or all)`,
+		)
+		.option("--server-name <name>", "MCP server key name (default: shotgraft)")
+		.option("--command <cmd>", "Executable command (default: npx)")
+		.option("--dry-run", "Preview config changes without writing files")
+		.option("--json", "Emit machine-readable JSON envelope")
+		.action(
+			async (opts: {
+				client: string;
+				serverName?: string;
+				command?: string;
+				dryRun?: boolean;
+				json?: boolean;
+			}) => {
+				const summary = await installMcpClient({
+					client: opts.client,
+					serverName: opts.serverName,
+					command: opts.command,
+					dryRun: opts.dryRun,
+				});
+				if (opts.json) {
+					io.stdout(`${JSON.stringify(okEnvelope(summary))}\n`);
+				} else {
+					for (const item of summary.results) {
+						const status = item.dryRun
+							? item.changed
+								? "would update"
+								: "unchanged (dry-run)"
+							: item.changed
+								? "updated"
+								: "unchanged";
+						io.stdout(`${item.client}: ${status} (${item.configPath})\n`);
+					}
+				}
+				setExitCode(0);
+			},
+		);
 
 	return program;
 }
