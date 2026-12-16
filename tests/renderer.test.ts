@@ -4,6 +4,7 @@ import { ShotgraftError } from "../src/contracts/envelopes.js";
 import {
 	canonicalizeShotSpecJson,
 	composeMockup,
+	FRAME_STYLES,
 	generatePictureMarkdown,
 	renderDarkLightPair,
 	renderHeroBanner,
@@ -246,5 +247,89 @@ describe("Core Headless Rendering Pipeline", () => {
 		});
 		const limit3d = process.env.CI ? 1000 : 500;
 		expect(r3d.durationMs).toBeLessThanOrEqual(limit3d);
+	});
+
+	it("keeps user screenshot pixels unobstructed across all 13 FrameStyle values while rendering front chrome overlays", async () => {
+		const redPng = await sharp({
+			create: {
+				width: 400,
+				height: 300,
+				channels: 4,
+				background: { r: 255, g: 0, b: 0, alpha: 1 },
+			},
+		})
+			.png()
+			.toBuffer();
+
+		for (const style of FRAME_STYLES) {
+			const res = await renderMockup(redPng, {
+				frame: { style },
+				background: { preset: "obsidian-matte" },
+			});
+			const { data, info } = await sharp(res.pngBuffer)
+				.ensureAlpha()
+				.raw()
+				.toBuffer({ resolveWithObject: true });
+
+			if (style === "split-diff") {
+				const leftX = Math.floor(info.width * 0.4);
+				const midY = Math.floor(info.height / 2);
+				const leftIdx = (midY * info.width + leftX) * 4;
+				expect(
+					data[leftIdx],
+					`${style} left interior R`,
+				).toBeGreaterThanOrEqual(245);
+				expect(
+					data[leftIdx + 1],
+					`${style} left interior G`,
+				).toBeLessThanOrEqual(10);
+				expect(
+					data[leftIdx + 2],
+					`${style} left interior B`,
+				).toBeLessThanOrEqual(10);
+				expect(data[leftIdx + 3], `${style} left interior A`).toBe(255);
+
+				const centerX = Math.floor(info.width / 2);
+				const centerIdx = (midY * info.width + centerX) * 4;
+				expect(
+					data[centerIdx],
+					`${style} split divider must render on top`,
+				).toBeLessThan(240);
+			} else {
+				const cx = Math.floor(info.width / 2);
+				const cy = Math.floor(info.height / 2);
+				const idx = (cy * info.width + cx) * 4;
+				expect(data[idx], `${style} center R`).toBeGreaterThanOrEqual(245);
+				expect(data[idx + 1], `${style} center G`).toBeLessThanOrEqual(10);
+				expect(data[idx + 2], `${style} center B`).toBeLessThanOrEqual(10);
+				expect(data[idx + 3], `${style} center A`).toBe(255);
+			}
+
+			if (style === "phone-pro") {
+				// padding=64, bezelPad=14, sensorCutout at y = 64 + 14 + 8..24 -> y = 94
+				const sensorX = Math.floor(info.width / 2);
+				const sensorY = 94;
+				const sensorIdx = (sensorY * info.width + sensorX) * 4;
+				expect(data[sensorIdx], "phone-pro sensor R").toBeLessThan(40);
+				expect(data[sensorIdx + 1], "phone-pro sensor G").toBeLessThan(40);
+				expect(data[sensorIdx + 2], "phone-pro sensor B").toBeLessThan(40);
+			}
+		}
+
+		// Verify asymmetric corner masking (topCornerRadius=0, bottomCornerRadius=24) on headed frame
+		const roundedMac = await renderMockup(redPng, {
+			frame: { style: "macos-dark", cornerRadius: 24 },
+			background: { preset: "obsidian-matte" },
+		});
+		const { data: macData, info: macInfo } = await sharp(roundedMac.pngBuffer)
+			.ensureAlpha()
+			.raw()
+			.toBuffer({ resolveWithObject: true });
+		// Outer bottom-left corner pixel (64, 835) is outside the 24px rounded bottom corner
+		const cornerIdx = ((macInfo.height - 65) * macInfo.width + 64) * 4;
+		expect(macData[cornerIdx]).toBeLessThan(40);
+		// Pixel inside the rounded bottom edge (64 + 28, 835 - 2) is red screenshot content
+		const insideIdx = ((macInfo.height - 67) * macInfo.width + 92) * 4;
+		expect(macData[insideIdx]).toBeGreaterThanOrEqual(245);
 	});
 });

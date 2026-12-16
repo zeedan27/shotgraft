@@ -23,11 +23,11 @@ import type {
 	SceneSlot,
 } from "./types.js";
 
+export type SceneLayerMode = "full" | "underlay" | "overlay";
+
 export interface SceneRenderMetaOptions {
 	fastRasterShadow?: boolean;
-	omitSlotImages?: boolean;
-	omitBackgroundAndGrain?: boolean;
-	omitBezels?: boolean;
+	layerMode?: SceneLayerMode;
 }
 
 export interface SlotBoxMeta {
@@ -38,6 +38,7 @@ export interface SlotBoxMeta {
 export interface SceneSvgMetaResult {
 	svgString: string;
 	slotBoxes: SlotBoxMeta[];
+	hasFrontOverlay: boolean;
 }
 
 function isTerminalMobileStyle(
@@ -467,11 +468,13 @@ export function buildSceneSvgWithMeta(
 	assertValidCanvasDimensions(width, height);
 	validateDataImageUri(sceneInput.iconDataUri);
 
+	const layerMode = options.layerMode ?? "full";
 	const defs: string[] = [];
 	const layers: string[] = [];
 	const slotBoxes: SlotBoxMeta[] = [];
+	let hasFrontOverlay = false;
 
-	if (!options.omitBackgroundAndGrain) {
+	if (layerMode !== "overlay") {
 		const bg = buildBackgroundSvg(
 			spec.background,
 			spec.theme,
@@ -487,9 +490,10 @@ export function buildSceneSvgWithMeta(
 		if (grain.body) layers.push(grain.body);
 	}
 
-	const shadow = options.fastRasterShadow
-		? { defs: "", filterAttr: "" }
-		: buildShadowDef(spec.shadow, "scene-shadow");
+	const shadow =
+		options.fastRasterShadow || layerMode === "overlay"
+			? { defs: "", filterAttr: "" }
+			: buildShadowDef(spec.shadow, "scene-shadow");
 	if (shadow.defs) defs.push(shadow.defs);
 
 	const hasTypo = hasTypographyContent(spec, sceneInput.iconDataUri);
@@ -509,7 +513,7 @@ export function buildSceneSvgWithMeta(
 
 		const captionReserve = slot.caption ? 28 : 0;
 		const slotHeight = Math.max(60, rect.height - captionReserve);
-		if (options.fastRasterShadow && !options.omitBackgroundAndGrain) {
+		if (options.fastRasterShadow && layerMode !== "overlay") {
 			layers.push(
 				renderFastShadowRects(
 					spec.shadow,
@@ -530,22 +534,30 @@ export function buildSceneSvgWithMeta(
 			y: rect.y,
 			width: rect.width,
 			height: slotHeight,
-			contentDataUri: options.omitSlotImages ? undefined : slot.imageDataUri,
+			contentDataUri: layerMode === "full" ? slot.imageDataUri : undefined,
 			ansiText: slot.ansiText,
 			shadowFilterAttr: shadow.filterAttr,
 		});
-		if (options.omitSlotImages || !options.omitBezels) {
-			slotBoxes.push({ slotIndex: i, contentBox: bezel.contentBox });
+		slotBoxes.push({ slotIndex: i, contentBox: bezel.contentBox });
+		if (bezel.frontBody.length > 0) {
+			hasFrontOverlay = true;
 		}
-		if (!options.omitBezels) {
+
+		if (layerMode === "underlay") {
 			if (bezel.defs) defs.push(bezel.defs);
-			const bezelBody = options.omitSlotImages
-				? bezel.body.replace(
-						/<rect\b[^>]*\bfill="#(?:0b1120|f8fafc)"[^>]*\bclip-path="url\(#clip-[^"]+\)"\/>/g,
-						"",
-					)
-				: bezel.body;
-			layers.push(bezelBody);
+			if (bezel.backBody) layers.push(bezel.backBody);
+			if (slot.caption) {
+				layers.push(
+					renderSlotCaption(slot, { ...rect, height: slotHeight }, spec.theme),
+				);
+			}
+		} else if (layerMode === "overlay") {
+			if (bezel.frontBody) {
+				layers.push(bezel.frontBody);
+			}
+		} else {
+			if (bezel.defs) defs.push(bezel.defs);
+			layers.push(bezel.body);
 			if (slot.caption) {
 				layers.push(
 					renderSlotCaption(slot, { ...rect, height: slotHeight }, spec.theme),
@@ -554,7 +566,7 @@ export function buildSceneSvgWithMeta(
 		}
 	}
 
-	if (!options.omitBezels) {
+	if (layerMode !== "overlay") {
 		if (sceneInput.typographySvg) {
 			const { inner, viewBoxAttr } = validateAndExtractOverlayInner(
 				sceneInput.typographySvg,
@@ -572,7 +584,7 @@ export function buildSceneSvgWithMeta(
 
 	const defsBlock = defs.length > 0 ? `<defs>${defs.join("")}</defs>` : "";
 	const svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${defsBlock}${layers.join("")}</svg>`;
-	return { svgString, slotBoxes };
+	return { svgString, slotBoxes, hasFrontOverlay };
 }
 
 export function buildSceneSvg(sceneInput: ResolvedSceneInput): string {

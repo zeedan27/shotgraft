@@ -57,6 +57,49 @@ export interface ComposeSlotInput {
 const DEFAULT_DARK_STOPS = ["#0f172a", "#1e1b4b", "#4f46e5"] as const;
 const DEFAULT_LIGHT_STOPS = ["#e2e8f0", "#cbd5e1", "#93c5fd"] as const;
 
+function applyCornerRadiusMask(
+	rgba: Buffer,
+	width: number,
+	height: number,
+	topRadius: number,
+	bottomRadius: number,
+): void {
+	const maxR = Math.floor(Math.min(width, height) / 2);
+	const tr = Math.max(0, Math.min(topRadius, maxR));
+	const br = Math.max(0, Math.min(bottomRadius, maxR));
+
+	const maskCorner = (
+		x0: number,
+		y0: number,
+		r: number,
+		cx: number,
+		cy: number,
+	): void => {
+		if (r <= 0) return;
+		for (let dy = 0; dy < r; dy++) {
+			const py = y0 + dy;
+			const ddy = py + 0.5 - cy;
+			for (let dx = 0; dx < r; dx++) {
+				const px = x0 + dx;
+				const ddx = px + 0.5 - cx;
+				const dist = Math.hypot(ddx, ddy) - r;
+				const alphaIdx = (py * width + px) * 4 + 3;
+				if (dist >= 0.5) {
+					rgba[alphaIdx] = 0;
+				} else if (dist > -0.5) {
+					const cov = 0.5 - dist;
+					rgba[alphaIdx] = Math.round((rgba[alphaIdx] ?? 0) * cov);
+				}
+			}
+		}
+	};
+
+	maskCorner(0, 0, tr, tr, tr);
+	maskCorner(width - tr, 0, tr, width - tr, tr);
+	maskCorner(0, height - br, br, br, height - br);
+	maskCorner(width - br, height - br, br, width - br, height - br);
+}
+
 function parseShotSpec(raw?: Partial<ShotSpecInput>): ShotSpec {
 	const parsed = ShotSpecSchema.safeParse(raw ?? {});
 	if (!parsed.success) {
@@ -251,6 +294,71 @@ async function executePipeline(
 		}
 	}
 
+	const hasRasterSlots = slotImageBuffers.some((b) => b !== undefined);
+	const isFast2dPath =
+		spec.perspective.preset === "none" &&
+		!spec.perspective.quad &&
+		hasRasterSlots &&
+		!(spec.layout.kind === "cascade" && sceneSlots.length > 1);
+
+	let fastOverlayMeta:
+		| {
+				overlaySvg: string;
+				hasFrontOverlay: boolean;
+				slotPromises: Promise<OverlayOptions | undefined>[];
+		  }
+		| undefined;
+
+	if (isFast2dPath) {
+		const {
+			svgString: overlaySvg,
+			slotBoxes,
+			hasFrontOverlay,
+		} = buildSceneSvgWithMeta(
+			{
+				spec,
+				width: baseWidth,
+				height: baseHeight,
+				paletteStops: [],
+				slots: sceneSlots,
+				iconDataUri,
+			},
+			{ layerMode: "overlay" },
+		);
+		const scale = spec.canvas.pixelRatio;
+		const slotPromises = slotBoxes.map(async (meta) => {
+			const buf = slotImageBuffers[meta.slotIndex];
+			if (!buf) return undefined;
+			const targetW = Math.max(1, Math.round(meta.contentBox.width * scale));
+			const targetH = Math.max(1, Math.round(meta.contentBox.height * scale));
+			const raw = await sharp(buf, { limitInputPixels: MAX_INPUT_PIXELS })
+				.resize(targetW, targetH, { fit: "cover" })
+				.ensureAlpha()
+				.raw()
+				.toBuffer();
+
+			const tr = Math.round(
+				(meta.contentBox.topCornerRadius ?? meta.contentBox.cornerRadius) *
+					scale,
+			);
+			const br = Math.round(
+				(meta.contentBox.bottomCornerRadius ?? meta.contentBox.cornerRadius) *
+					scale,
+			);
+			if (tr > 0 || br > 0) {
+				applyCornerRadiusMask(raw, targetW, targetH, tr, br);
+			}
+
+			return {
+				input: raw,
+				raw: { width: targetW, height: targetH, channels: 4 as const },
+				left: Math.round(meta.contentBox.x * scale),
+				top: Math.round(meta.contentBox.y * scale),
+			};
+		});
+		fastOverlayMeta = { overlaySvg, hasFrontOverlay, slotPromises };
+	}
+
 	const paletteStops = await resolvePaletteStops(spec, primaryImageBuffer);
 
 	let typographySvg: string | undefined;
@@ -290,89 +398,51 @@ async function executePipeline(
 	const svgString = buildSceneSvg(sceneInput);
 
 	let pngBuffer: Buffer;
-	const hasRasterSlots = slotImageBuffers.some((b) => b !== undefined);
 
 	if (spec.perspective.preset === "none" && !spec.perspective.quad) {
-		const isOverlappingCascade =
-			spec.layout.kind === "cascade" && sceneSlots.length > 1;
-		if (hasRasterSlots && !isOverlappingCascade) {
-			const { svgString: bgSvg } = buildSceneSvgWithMeta(sceneInput, {
+		if (fastOverlayMeta) {
+			const { svgString: underlaySvg } = buildSceneSvgWithMeta(sceneInput, {
 				fastRasterShadow: true,
-				omitBezels: true,
-			});
-			const { svgString: fgChromeSvg, slotBoxes } = buildSceneSvgWithMeta(
-				sceneInput,
-				{
-					fastRasterShadow: true,
-					omitBackgroundAndGrain: true,
-					omitSlotImages: true,
-				},
-			);
-			const scale = spec.canvas.pixelRatio;
-
-			const slotTasks = slotBoxes.map(async (meta) => {
-				const buf = slotImageBuffers[meta.slotIndex];
-				if (!buf) return undefined;
-				const targetW = Math.max(1, Math.round(meta.contentBox.width * scale));
-				const targetH = Math.max(1, Math.round(meta.contentBox.height * scale));
-				let pipeline = sharp(buf, { limitInputPixels: MAX_INPUT_PIXELS })
-					.resize(targetW, targetH, { fit: "cover" })
-					.ensureAlpha();
-
-				const r = Math.round(meta.contentBox.cornerRadius * scale);
-				if (r > 0) {
-					const maskSvg = Buffer.from(
-						`<svg xmlns="http://www.w3.org/2000/svg" width="${targetW}" height="${targetH}"><rect width="${targetW}" height="${targetH}" rx="${r}" fill="#ffffff"/></svg>`,
-					);
-					pipeline = pipeline.composite([{ input: maskSvg, blend: "dest-in" }]);
-				}
-
-				const raw = await pipeline.raw().toBuffer();
-				return {
-					input: raw,
-					raw: { width: targetW, height: targetH, channels: 4 as const },
-					left: Math.round(meta.contentBox.x * scale),
-					top: Math.round(meta.contentBox.y * scale),
-				};
+				layerMode: "underlay",
 			});
 
-			const [bgRgba, fgChromeRgba, ...resolvedSlots] = await Promise.all([
-				Promise.resolve(
-					rasterizeSvgToRgba(bgSvg, {
+			const underlayRgba = rasterizeSvgToRgba(underlaySvg, {
+				width: baseWidth,
+				height: baseHeight,
+				fitToWidth: outWidth,
+			});
+			const frontOverlayRgba = fastOverlayMeta.hasFrontOverlay
+				? rasterizeSvgToRgba(fastOverlayMeta.overlaySvg, {
 						width: baseWidth,
 						height: baseHeight,
 						fitToWidth: outWidth,
-					}),
-				),
-				Promise.resolve(
-					rasterizeSvgToRgba(fgChromeSvg, {
-						width: baseWidth,
-						height: baseHeight,
-						fitToWidth: outWidth,
-					}),
-				),
-				...slotTasks,
-			]);
+					})
+				: undefined;
+			const resolvedSlots = await Promise.all(fastOverlayMeta.slotPromises);
 
 			const composites: OverlayOptions[] = [
 				...resolvedSlots.filter(
 					(s): s is NonNullable<typeof s> => s !== undefined,
 				),
-				{
-					input: fgChromeRgba.pixels,
-					raw: {
-						width: fgChromeRgba.width,
-						height: fgChromeRgba.height,
-						channels: 4,
-					},
-					left: 0,
-					top: 0,
-				},
+				...(frontOverlayRgba !== undefined
+					? [
+							{
+								input: frontOverlayRgba.pixels,
+								raw: {
+									width: frontOverlayRgba.width,
+									height: frontOverlayRgba.height,
+									channels: 4 as const,
+								},
+								left: 0,
+								top: 0,
+							},
+						]
+					: []),
 			];
-			pngBuffer = await sharp(bgRgba.pixels, {
+			pngBuffer = await sharp(underlayRgba.pixels, {
 				raw: {
-					width: bgRgba.width,
-					height: bgRgba.height,
+					width: underlayRgba.width,
+					height: underlayRgba.height,
 					channels: 4,
 				},
 			})

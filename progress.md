@@ -217,3 +217,28 @@ Verified installed locally in `C:\Users\Zeedan\.gemini\config\skills` and `C:\Us
 - **Compiled E2E & Live Stdio MCP Proof:** Verified `dist/cli.js render --sidecar`, `.shotspec.json` replay, `--dark-light` `<picture>` output, `hero` (`1600×500`), live `StdioClientTransport` JSON-RPC (`5` tools, `< 3000` tokens, zero `anyOf`, `readOnlyHint: true` on `list_presets`, `PATH_CONTAINMENT_ERROR` rejection), live negative-path CLI error envelope + redacted `stderr` JSON log, and compiled `dist/index.js` ESM exports.
 - **Canonical Check (`pnpm run check`):** `biome check .` (`66` files, `0` errors, `0` warnings), `tsc --noEmit` (`0` errors), `vitest run` (`79/79` passed across `10` files), `tsup` ESM + DTS build (`dist/cli.js`, `dist/index.js`).
 - **Adversarial Review:** Passed Guard the Bar; resolved all 3 findings (lazy-loaded `shot-spec.js` in `src/cli.ts`, `isDistStale()` mtime check in `tests/e2e-integration.test.ts`, Windows-escaped `os.homedir()` leak assertions, and reordered E2E tests to prevent Vitest parallel boot-storm contention).
+
+---
+
+## Cycle 1 — Phase 3 Pre-Checkpoint Convergence Audit (Round 1 — 2026-12-16)
+
+### Audit Result: Gaps Found (`1 CRITICAL`, `3 HIGH`, `1 LOW` parked)
+
+1. **`CRITICAL` (`contradicts` `findings.md` §1–§2, `architecture/schemas.md` §2 & §5, `ADR-004`):** 2D fast-raster compositor (`src/renderer/pipeline.ts`) composites opaque `fgChromeRgba` on top of `resolvedSlots`, hiding or tinting user screenshots on all 12 bezels (verified with `#FF0000` PNG). Queued as **Convergence Slice C1**.
+2. **`HIGH` (`contradicts` `architecture/schemas.md` §5.4 line 276):** `renderDarkLightPair()` (`src/renderer/readme-assets.ts`) leaves `frame.style` as `"macos-dark"` on both dark and light variants, producing byte-identical PNGs under default options. Queued as **Convergence Slice C2**.
+3. **`HIGH` (`contradicts` `architecture/schemas.md` §5.4 line 273 & `architecture/contracts.md` §2):** `parseShotSpec()` and `readShotSpecSidecar()` classify `> 4096×4096` canvas schema violations as `VALIDATION_ERROR` (exit `2`) instead of `PIXEL_LIMIT_EXCEEDED` (exit `3`). Queued as **Convergence Slice C2**.
+4. **`HIGH` (`partial`/`contradicts` `architecture/schemas.md` §5.4 line 271 & `pnpm run check` build/test race):** `src/mcp/handlers.ts`, `src/cli/render-command.ts`, and `src/cli/hero-command.ts` resolve `outputPath` after reading inputs and rendering (queued as **Convergence Slice C3**); `package.json` `check` runs `test` before `build`, causing `e2e-integration.test.ts` to rebuild `dist/` concurrently with `renderer.test.ts` (queued in **Convergence Slice C1**).
+5. **`LOW` (Parked as `Backlog B-005` in `findings.md`):** Split `ShotgraftError` from `node:os` helper in `src/contracts/envelopes.ts` for zero-Node browser bundling when Cycle 2 Studio (`B-001`) begins.
+
+
+---
+
+## Cycle 1 — Phase 3, Convergence Slice C1: 2D Bezel Layering & SDF Corner Masking (2026-12-16)
+
+### Implemented & Verified
+
+- **SOPs:** [architecture/templates.md](file:///d:/Projects/shotgraft/architecture/templates.md), [architecture/renderer.md](file:///d:/Projects/shotgraft/architecture/renderer.md)
+- **Code (5 files + `package.json`):** `src/templates/types.ts`, `src/templates/bezels-desktop.ts`, `src/templates/bezels-terminal-mobile.ts`, `src/templates/scene-builder.ts`, `src/renderer/pipeline.ts`, `package.json` (`check` ordered `check:fast && build && test` to eliminate parallel `tsup` contention).
+- **Tests (`tests/renderer.test.ts`):** Added pixel-level verification across all 13 `FrameStyle` values (`#FF0000` interior unobscured, `split-diff` center divider on top, `phone-pro` Dynamic Island sensor cutout on top, and asymmetric `macos-dark` `bottomCornerRadius: 24` corner-pixel masking). TDD RED verified before implementation.
+- **Canonical Check (`pnpm run check`):** `biome check .` (`66` files, `0` errors), `tsc --noEmit` (`0` errors), `tsup` ESM + DTS build clean, `vitest run` (`10/10` files, `80/80` passed in `7.85s`, including warm `1920×1080` 2D `<= 200 ms` and 3D `<= 500 ms`).
+- **Adversarial Review (2 rounds):** Resolved Round 1 Spec finding (`Math.max(1, height - headerH)` clamp in `bezels-desktop.ts` and `bezels-terminal-mobile.ts` preventing content overflow on compact slots) and Standards finding (asymmetric `bottomCornerRadius` corner-pixel assertions in `tests/renderer.test.ts`); Round 2 interdiff returned zero surviving findings.

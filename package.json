@@ -31,7 +31,7 @@
 		"test": "vitest run",
 		"build": "tsup",
 		"check:fast": "pnpm run lint && pnpm run typecheck",
-		"check": "pnpm run check:fast && pnpm run test && pnpm run build"
+		"check": "pnpm run check:fast && pnpm run build && pnpm run test"
 	},
 	"dependencies": {
 		"@modelcontextprotocol/sdk": "^1.32.2",

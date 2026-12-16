@@ -67,10 +67,10 @@ export function renderTerminalMobileBezel(
 		const border = "rgba(255,255,255,0.12)";
 		const cx = x;
 		const cy = y + headerH;
-		const cw = width;
-		const ch = Math.max(20, height - headerH);
+		const cw = Math.max(1, width);
+		const ch = Math.max(1, height - headerH);
 
-		const defs = `<clipPath id="${clipId}"><rect x="${cx}" y="${cy}" width="${cw}" height="${ch}"/></clipPath>`;
+		const defs = `<clipPath id="${clipId}"><rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${r}"/></clipPath>`;
 		const shell =
 			`<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${r}" fill="${bg}"/>` +
 			`<rect x="${x}" y="${y}" width="${width}" height="${headerH}" rx="${r}" fill="${headerBg}"/>` +
@@ -95,7 +95,17 @@ export function renderTerminalMobileBezel(
 		return {
 			defs,
 			body: `<g${shadowAttr}>${shell}${inner}${ring}</g>`,
-			contentBox: { x: cx, y: cy, width: cw, height: ch, cornerRadius: 0 },
+			backBody: input.ansiText !== undefined ? `${shell}${inner}` : shell,
+			frontBody: ring,
+			contentBox: {
+				x: cx,
+				y: cy,
+				width: cw,
+				height: ch,
+				cornerRadius: 0,
+				topCornerRadius: 0,
+				bottomCornerRadius: r,
+			},
 		};
 	}
 
@@ -136,6 +146,16 @@ export function renderTerminalMobileBezel(
 	return {
 		defs,
 		body: `<g${shadowAttr}>${chassis}${screenImg}${sensorCutout}</g>`,
-		contentBox: { x: cx, y: cy, width: cw, height: ch, cornerRadius: innerR },
+		backBody: chassis,
+		frontBody: sensorCutout,
+		contentBox: {
+			x: cx,
+			y: cy,
+			width: cw,
+			height: ch,
+			cornerRadius: innerR,
+			topCornerRadius: innerR,
+			bottomCornerRadius: innerR,
+		},
 	};
 }

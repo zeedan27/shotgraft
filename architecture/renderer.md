@@ -19,7 +19,7 @@
 - **Icon Purity Seam:** Accepts optional `RenderOptions` (`iconSvg`, `iconBuffer`), sanitizing `iconSvg` via `sanitizeSvgContent` before base64 encoding.
 - **OKLCH & Satori:** Extracts 3 deterministic `#RRGGBB` stops via `extractOklchPalette` when `background.preset === "auto-mesh"` and `paletteStops` is omitted. Invokes `renderTypographyOverlay` strictly when `spec.typography` has `badge`/`title`/`subtitle` or `iconDataUri` is present.
 - **2D vs. 3D Compositing:**
-  - `perspective.preset === "none"`: builds canonical browser-portable `svgString` via `buildSceneSvg` and rasterizes via a fast hybrid path (`resvg` vector chrome + `sharp` raw RGBA slot compositing) to meet `<= 200 ms` warm 2D latency.
+  - `perspective.preset === "none"`: builds canonical browser-portable `svgString` via `buildSceneSvg` and rasterizes via a fast hybrid path: `underlayRgba` (`layerMode: "underlay"` — background, grain, fast shadow rects, bezel `backBody`, captions, typography) → `resolvedSlots` (resized in parallel with `resolvePaletteStops` + pure-JS anti-aliased SDF corner masking for `topCornerRadius`/`bottomCornerRadius`) → optional `frontOverlayRgba` (`layerMode: "overlay"` — pure vector `frontBody`: `headerDivider`, `splitLine`, `borderRing`, `sensorCutout`) composited via `sharp` to meet `<= 200 ms` warm 2D latency.
   - `perspective.preset !== "none"`: rasterizes background + grain at `(outWidth, outHeight)`, rasterizes transparent-background foreground bezel at `warpW = Math.min(outWidth, 512)`, warps via 2x-supersampled Lanczos-3 `warpHomography`, resizes to `(outWidth, outHeight)`, and composites foreground (+ optional typography overlay) onto the background via `sharp`.
 
 ---

@@ -10,6 +10,7 @@
   - Desktop/Window (`bezels-desktop.ts`): `none`, `macos-dark`, `macos-light`, `glass`, `browser-arc`, `browser-chrome`, `vscode`, `split-diff`.
   - Terminal/Mobile (`bezels-terminal-mobile.ts`): `terminal-ghostty`, `terminal-macos`, `phone-pro`, `android-pixel`, `tablet`.
 - **Unique Clip IDs:** Every slot's `<clipPath>` uses `clip-${escapeXml(input.id)}` so multi-slot layouts (`side-by-side`, `cascade`, `bento-grid`) never collide.
+- **Layer Split (`BezelRenderOutput` & `BezelContentBox`):** `BezelRenderOutput` returns `backBody` (outer chassis/titlebar/traffic lights/ANSI text rendered beneath screenshot slots), `frontBody` (optional `headerDivider`, `splitLine`, `borderRing`, `sensorCutout` rendered above screenshot slots), and combined `body` (for full standalone SVG). `BezelContentBox` carries `topCornerRadius` and `bottomCornerRadius` so headed frames keep square top edges under the titlebar while rounding bottom corners cleanly.
 - **Satori-Free Terminal Rendering:** `terminal-ghostty` and `terminal-macos` convert `ansiText` via `parseAnsiToLines()` directly into SVG `<text>`/`<tspan>` lines (`Source Code Pro, monospace`) with XML-escaped text, bold (`font-weight="700"`), dim (`opacity="0.65"`), and italic (`font-style="italic"`).
 
 ---
@@ -44,5 +45,6 @@
 ## 5. Browser-Portable Scene Builder (`scene-builder.ts`)
 
 - `buildSceneSvg(sceneInput)` is 100% synchronous and browser-portable (zero `node:fs`, `node:path`, or `satori` imports).
+- `buildSceneSvgWithMeta(sceneInput, options?)` supports `layerMode?: "full" | "underlay" | "overlay"` (default `"full"`): `"underlay"` emits background, grain, fast shadow rects, bezel `backBody`, captions, and typography; `"overlay"` emits only non-empty `bezel.frontBody` chrome; `"full"` emits the complete browser-portable SVG.
 - Enforces `width` / `height` bounds (`1..4096`, throwing `VALIDATION_ERROR` on non-positive/non-finite and `PIXEL_LIMIT_EXCEEDED` above `4096`), `numOctaves <= 9`, `validateDataImageUri` on `iconDataUri`, and dangerous-SVG / external-URL rejection on `typographySvg`.
 - Computes deterministic slot rectangles for all 5 `LayoutKind` values (`single`, `hero-banner`, `side-by-side`, `cascade`, `bento-grid`), composing `background → grain → bezels → typography` in deterministic byte-identical SVG output.

@@ -81,7 +81,17 @@ export function renderDesktopBezel(
 		return {
 			defs,
 			body: `<g${shadowAttr}>${content}${ring}</g>`,
-			contentBox: { x, y, width, height, cornerRadius: r },
+			backBody: "",
+			frontBody: ring,
+			contentBox: {
+				x,
+				y,
+				width,
+				height,
+				cornerRadius: r,
+				topCornerRadius: r,
+				bottomCornerRadius: r,
+			},
 		};
 	}
 
@@ -119,7 +129,17 @@ export function renderDesktopBezel(
 		return {
 			defs,
 			body: `<g${shadowAttr}>${outer}${content}</g>`,
-			contentBox: { x: cx, y: cy, width: cw, height: ch, cornerRadius: cr },
+			backBody: outer,
+			frontBody: "",
+			contentBox: {
+				x: cx,
+				y: cy,
+				width: cw,
+				height: ch,
+				cornerRadius: cr,
+				topCornerRadius: cr,
+				bottomCornerRadius: cr,
+			},
 		};
 	}
 
@@ -127,8 +147,8 @@ export function renderDesktopBezel(
 		style === "browser-arc" || style === "browser-chrome" ? 44 : 38;
 	const cx = x;
 	const cy = y + headerH;
-	const cw = width;
-	const ch = Math.max(20, height - headerH);
+	const cw = Math.max(1, width);
+	const ch = Math.max(1, height - headerH);
 
 	const defs = `<clipPath id="${clipId}"><rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${r}"/></clipPath>`;
 	const outerBg = `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${r}" fill="${chromeBg}"/>`;
@@ -175,6 +195,16 @@ export function renderDesktopBezel(
 	return {
 		defs,
 		body: `<g${shadowAttr}>${outerBg}${content}${headerDivider}${trafficLights}${headerDetail}${splitLine}${ring}</g>`,
-		contentBox: { x: cx, y: cy, width: cw, height: ch, cornerRadius: 0 },
+		backBody: `${outerBg}${trafficLights}${headerDetail}`,
+		frontBody: `${headerDivider}${splitLine}${ring}`,
+		contentBox: {
+			x: cx,
+			y: cy,
+			width: cw,
+			height: ch,
+			cornerRadius: 0,
+			topCornerRadius: 0,
+			bottomCornerRadius: r,
+		},
 	};
 }

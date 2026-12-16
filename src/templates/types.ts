@@ -15,6 +15,8 @@ export interface BezelContentBox {
 	width: number;
 	height: number;
 	cornerRadius: number;
+	topCornerRadius?: number;
+	bottomCornerRadius?: number;
 }
 
 export interface BezelRenderInput {
@@ -33,6 +35,8 @@ export interface BezelRenderInput {
 export interface BezelRenderOutput {
 	defs: string;
 	body: string;
+	backBody: string;
+	frontBody: string;
 	contentBox: BezelContentBox;
 }
 

@@ -205,6 +205,44 @@
 - [x] Pass Guard the Bar + fresh read-only adversarial review
 - [x] Flush `task_plan.md`, `progress.md`, and commit Slice 10
 
+### Phase 3 Convergence Slices
+
+#### Convergence Slice C1 (`CRITICAL` `contradicts` — `findings.md` §1–§2, `architecture/schemas.md` §2 & §5) — Fix 2D Bezel Layering & Single-Pass Underlay _(5 code files + `package.json`)_
+
+- **SOPs:** `architecture/templates.md`, `architecture/renderer.md`
+- **Target code files:** `src/templates/types.ts`, `src/templates/bezels-desktop.ts`, `src/templates/bezels-terminal-mobile.ts`, `src/templates/scene-builder.ts`, `src/renderer/pipeline.ts` (+ `package.json`)
+- **Tests:** `tests/renderer.test.ts` (pixel-level verification across all 13 `FrameStyle` values, `split-diff` divider, and `phone-pro` sensor cutout)
+- **Fix:** Split `BezelRenderOutput` into `backBody` / `frontBody` (+ `topCornerRadius` / `bottomCornerRadius` on `BezelContentBox`) and `layerMode?: "full" | "underlay" | "overlay"` in `buildSceneSvgWithMeta` so 2D fast-path composites `underlayRgba` → per-corner masked `resolvedSlots` → optional `frontOverlayRgba`. Order `package.json` `"check"` as `pnpm run check:fast && pnpm run build && pnpm run test` to eliminate parallel `tsup` contention during `vitest run`.
+- [x] Update `architecture/templates.md` and `architecture/renderer.md`
+- [x] Write failing pixel-level test in `tests/renderer.test.ts` and verify RED
+- [x] Implement 5 code files + `package.json` and verify GREEN + `pnpm run check`
+- [x] Pass Guard the Bar + fresh read-only adversarial review
+- [x] Flush `task_plan.md`, `progress.md`, and commit Slice C1
+
+#### Convergence Slice C2 (`HIGH` `contradicts` — `architecture/schemas.md` §5.4 lines 273 & 276) — Dark/Light Frame Pairing & `PIXEL_LIMIT_EXCEEDED` Exit-3 Alignment _(4 code files)_
+
+- **SOPs:** `architecture/contracts.md`, `architecture/renderer.md`
+- **Target code files:** `src/contracts/shot-spec.ts`, `src/renderer/pipeline.ts`, `src/security/atomic-fs.ts`, `src/renderer/readme-assets.ts`
+- **Tests:** `tests/renderer.test.ts`, `tests/security.test.ts`
+- **Fix:** Export `getShotSpecErrorCode()` to map `> 4096×4096` canvas schema violations to `PIXEL_LIMIT_EXCEEDED` (exit `3`) in `parseShotSpec()` and `readShotSpecSidecar()`; pair `macos-dark` / `macos-light` in `renderDarkLightPair()` when `frame.style` is omitted or one of `macos-dark`/`macos-light`.
+- [ ] Update `architecture/contracts.md` and `architecture/renderer.md`
+- [ ] Write failing tests in `tests/renderer.test.ts` and `tests/security.test.ts` and verify RED
+- [ ] Implement 4 code files and verify GREEN + `pnpm run check`
+- [ ] Pass Guard the Bar + fresh read-only adversarial review
+- [ ] Flush `task_plan.md`, `progress.md`, and commit Slice C2
+
+#### Convergence Slice C3 (`HIGH` `partial`/`contradicts` — `architecture/schemas.md` §5.4 line 271) — Pre-Read `outputPath` Containment & Final Convergence Verification _(3 code files)_
+
+- **SOPs:** `architecture/mcp.md`, `architecture/cli.md`
+- **Target code files:** `src/mcp/handlers.ts`, `src/cli/render-command.ts`, `src/cli/hero-command.ts`
+- **Tests:** `tests/mcp.test.ts`, `tests/cli-render.test.ts`
+- **Fix:** Pre-validate `outputPath` and derived sidecar/dark-light paths with `resolveContainedPath()` before reading inputs or rendering so unsafe output paths abort before any disk read or render.
+- [ ] Update `architecture/mcp.md` and `architecture/cli.md`
+- [ ] Write failing pre-read containment tests and verify RED
+- [ ] Implement 3 code files and verify GREEN + `pnpm run check`
+- [ ] Pass Guard the Bar + fresh read-only adversarial review
+- [ ] Re-run Pre-Checkpoint Convergence Audit (`Converged`), flush docs, and commit Slice C3
+
 ### Pre-Checkpoint Convergence Audit (Append-Only)
 
 - [ ] Run Convergence Audit (`references/spec-and-convergence.md`, Section 5) across `src/`, `tests/`, `skills/` against `AGENTS.md`, `findings.md`, `architecture/schemas.md`, and `task_plan.md`; record `Converged` in `progress.md` (or append `### Phase 3 Convergence Slices` if gaps exist) and STOP at Phase 3 Checkpoint
