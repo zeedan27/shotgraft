@@ -16,11 +16,29 @@ import {
 	type TerminalMobileFrameStyle,
 } from "./bezels-terminal-mobile.js";
 import type {
+	BezelContentBox,
 	BezelRenderInput,
 	BezelRenderOutput,
 	ResolvedSceneInput,
 	SceneSlot,
 } from "./types.js";
+
+export interface SceneRenderMetaOptions {
+	fastRasterShadow?: boolean;
+	omitSlotImages?: boolean;
+	omitBackgroundAndGrain?: boolean;
+	omitBezels?: boolean;
+}
+
+export interface SlotBoxMeta {
+	slotIndex: number;
+	contentBox: BezelContentBox;
+}
+
+export interface SceneSvgMetaResult {
+	svgString: string;
+	slotBoxes: SlotBoxMeta[];
+}
 
 function isTerminalMobileStyle(
 	style: BezelRenderInput["frame"]["style"],
@@ -78,12 +96,12 @@ const DANGEROUS_OVERLAY_PATTERNS: readonly {
 	{ pattern: /@import\b/i, reason: "CSS @import rules are blocked" },
 	{
 		pattern:
-			/\b(?:xlink:)?href\s*=\s*["']?\s*(?!#|data:image\/(?:png|jpeg|webp|svg\+xml);base64,)/i,
+			/\b(?:xlink:)?href\s*=\s*(?:["']\s*(?!#|data:image\/(?:png|jpeg|webp|svg\+xml);base64,)|(?![\s"'])(?!#|data:image\/(?:png|jpeg|webp|svg\+xml);base64,))/i,
 		reason: "external or non-fragment href references are blocked",
 	},
 	{
 		pattern:
-			/\burl\(\s*["']?\s*(?!#|data:image\/(?:png|jpeg|webp|svg\+xml);base64,)/i,
+			/\burl\(\s*(?:["']\s*(?!#|data:image\/(?:png|jpeg|webp|svg\+xml);base64,)|(?![\s"'])(?!#|data:image\/(?:png|jpeg|webp|svg\+xml);base64,))/i,
 		reason: "external or non-fragment url() references are blocked",
 	},
 	{
@@ -416,29 +434,62 @@ function renderSlotCaption(
 	return `<text x="${cx}" y="${cy}" fill="${fill}" font-family="Inter, sans-serif" font-size="14" font-weight="500" text-anchor="middle">${escapeXml(slot.caption)}</text>`;
 }
 
-export function buildSceneSvg(sceneInput: ResolvedSceneInput): string {
+function renderFastShadowRects(
+	shadow: ShotSpec["shadow"],
+	x: number,
+	y: number,
+	width: number,
+	height: number,
+	cornerRadius: number,
+): string {
+	if (shadow.preset === "none" || shadow.intensity <= 0) return "";
+	const baseAlpha =
+		shadow.preset === "soft" ? 0.14 : shadow.preset === "dramatic" ? 0.28 : 0.2;
+	const scale = Math.min(1.8, Math.max(0, shadow.intensity));
+	const layers = [
+		{ spread: 16, dy: 18, alpha: baseAlpha * 0.35 * scale },
+		{ spread: 8, dy: 10, alpha: baseAlpha * 0.55 * scale },
+		{ spread: 2, dy: 4, alpha: baseAlpha * 0.75 * scale },
+	];
+	return layers
+		.map(
+			(l) =>
+				`<rect x="${x - l.spread}" y="${y - l.spread + l.dy}" width="${width + l.spread * 2}" height="${height + l.spread * 2}" rx="${cornerRadius + l.spread}" fill="#000000" fill-opacity="${Math.min(0.65, l.alpha).toFixed(3)}"/>`,
+		)
+		.join("");
+}
+
+export function buildSceneSvgWithMeta(
+	sceneInput: ResolvedSceneInput,
+	options: SceneRenderMetaOptions = {},
+): SceneSvgMetaResult {
 	const { spec, width, height, paletteStops, slots } = sceneInput;
 	assertValidCanvasDimensions(width, height);
 	validateDataImageUri(sceneInput.iconDataUri);
 
 	const defs: string[] = [];
 	const layers: string[] = [];
+	const slotBoxes: SlotBoxMeta[] = [];
 
-	const bg = buildBackgroundSvg(
-		spec.background,
-		spec.theme,
-		width,
-		height,
-		paletteStops,
-	);
-	if (bg.defs) defs.push(bg.defs);
-	if (bg.body) layers.push(bg.body);
+	if (!options.omitBackgroundAndGrain) {
+		const bg = buildBackgroundSvg(
+			spec.background,
+			spec.theme,
+			width,
+			height,
+			paletteStops,
+		);
+		if (bg.defs) defs.push(bg.defs);
+		if (bg.body) layers.push(bg.body);
 
-	const grain = buildGrainSvg(spec.grain, width, height);
-	if (grain.defs) defs.push(grain.defs);
-	if (grain.body) layers.push(grain.body);
+		const grain = buildGrainSvg(spec.grain, width, height);
+		if (grain.defs) defs.push(grain.defs);
+		if (grain.body) layers.push(grain.body);
+	}
 
-	const shadow = buildShadowDef(spec.shadow, "scene-shadow");
+	const shadow = options.fastRasterShadow
+		? { defs: "", filterAttr: "" }
+		: buildShadowDef(spec.shadow, "scene-shadow");
 	if (shadow.defs) defs.push(shadow.defs);
 
 	const hasTypo = hasTypographyContent(spec, sceneInput.iconDataUri);
@@ -458,6 +509,19 @@ export function buildSceneSvg(sceneInput: ResolvedSceneInput): string {
 
 		const captionReserve = slot.caption ? 28 : 0;
 		const slotHeight = Math.max(60, rect.height - captionReserve);
+		if (options.fastRasterShadow && !options.omitBackgroundAndGrain) {
+			layers.push(
+				renderFastShadowRects(
+					spec.shadow,
+					rect.x,
+					rect.y,
+					rect.width,
+					slotHeight,
+					spec.frame.cornerRadius,
+				),
+			);
+		}
+
 		const bezel = renderBezel({
 			id: sanitizeSvgId(slot.id),
 			frame: spec.frame,
@@ -466,33 +530,51 @@ export function buildSceneSvg(sceneInput: ResolvedSceneInput): string {
 			y: rect.y,
 			width: rect.width,
 			height: slotHeight,
-			contentDataUri: slot.imageDataUri,
+			contentDataUri: options.omitSlotImages ? undefined : slot.imageDataUri,
 			ansiText: slot.ansiText,
 			shadowFilterAttr: shadow.filterAttr,
 		});
-		if (bezel.defs) defs.push(bezel.defs);
-		layers.push(bezel.body);
-		if (slot.caption) {
-			layers.push(
-				renderSlotCaption(slot, { ...rect, height: slotHeight }, spec.theme),
-			);
+		if (options.omitSlotImages || !options.omitBezels) {
+			slotBoxes.push({ slotIndex: i, contentBox: bezel.contentBox });
+		}
+		if (!options.omitBezels) {
+			if (bezel.defs) defs.push(bezel.defs);
+			const bezelBody = options.omitSlotImages
+				? bezel.body.replace(
+						/<rect\b[^>]*\bfill="#(?:0b1120|f8fafc)"[^>]*\bclip-path="url\(#clip-[^"]+\)"\/>/g,
+						"",
+					)
+				: bezel.body;
+			layers.push(bezelBody);
+			if (slot.caption) {
+				layers.push(
+					renderSlotCaption(slot, { ...rect, height: slotHeight }, spec.theme),
+				);
+			}
 		}
 	}
 
-	if (sceneInput.typographySvg) {
-		const { inner, viewBoxAttr } = validateAndExtractOverlayInner(
-			sceneInput.typographySvg,
-		);
-		const box = computeTypographyBox(spec, width, height, slots.length);
-		const vb = viewBoxAttr || ` viewBox="0 0 ${box.width} ${box.height}"`;
-		layers.push(
-			`<svg x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}"${vb}>${inner}</svg>`,
-		);
-	} else if (spec.layout.kind === "hero-banner" && slots.length === 0) {
-		const box = computeTypographyBox(spec, width, height, 0);
-		layers.push(renderFallbackHeroTypography(spec, box));
+	if (!options.omitBezels) {
+		if (sceneInput.typographySvg) {
+			const { inner, viewBoxAttr } = validateAndExtractOverlayInner(
+				sceneInput.typographySvg,
+			);
+			const box = computeTypographyBox(spec, width, height, slots.length);
+			const vb = viewBoxAttr || ` viewBox="0 0 ${box.width} ${box.height}"`;
+			layers.push(
+				`<svg x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}"${vb}>${inner}</svg>`,
+			);
+		} else if (spec.layout.kind === "hero-banner" && slots.length === 0) {
+			const box = computeTypographyBox(spec, width, height, 0);
+			layers.push(renderFallbackHeroTypography(spec, box));
+		}
 	}
 
 	const defsBlock = defs.length > 0 ? `<defs>${defs.join("")}</defs>` : "";
-	return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${defsBlock}${layers.join("")}</svg>`;
+	const svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${defsBlock}${layers.join("")}</svg>`;
+	return { svgString, slotBoxes };
+}
+
+export function buildSceneSvg(sceneInput: ResolvedSceneInput): string {
+	return buildSceneSvgWithMeta(sceneInput).svgString;
 }

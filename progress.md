@@ -151,3 +151,16 @@ Verified installed locally in `C:\Users\Zeedan\.gemini\config\skills` and `C:\Us
 - **Tests:** `tests/scene-builder.test.ts` (`8/8` passing; `44/44` total suite passing; TDD RED verified before implementation).
 - **Canonical Check (`pnpm run check`):** `biome check .` (`44` files, `0` errors), `tsc --noEmit` (`0` errors), `vitest run` (`44/44` passed across `5` files), `tsup` ESM + DTS build (`dist/index.js`, `dist/cli.js`).
 - **Adversarial Review:** Passed Guard the Bar; resolved all findings (removed barrel import from `scene-builder.ts` by moving `renderBezel` into `scene-builder.ts` so `buildSceneSvg` stays 100% browser-portable with zero Node/Satori imports; added XML/CSS escape decoding + non-fragment `href`/`url()` blocking in `validateAndExtractOverlayInner`; added positive finite dimension validation in `renderTypographyOverlay`; respected `columns: 3` on 3-slot `bento-grid`).
+
+---
+
+## Cycle 1 — Phase 3, Slice 6: Core Headless Rendering Pipeline (2026-12-16)
+
+### Implemented & Verified
+
+- **SOP:** [architecture/renderer.md](file:///d:/Projects/shotgraft/architecture/renderer.md)
+- **Code (5 files):** `src/templates/scene-builder.ts`, `src/renderer/rasterizer.ts`, `src/renderer/pipeline.ts`, `src/renderer/readme-assets.ts`, `src/index.ts`
+- **Tests:** `tests/renderer.test.ts` (`9/9` passing; `53/53` total suite passing; TDD RED verified before implementation).
+- **Performance (`1920×1080` warm renders):** 2D `169.81 ms` (`<= 200 ms` target); 3D `445.2 ms` (`<= 500 ms` target).
+- **Canonical Check (`pnpm run check`):** `biome check .` (`49` files, `0` errors), `tsc --noEmit` (`0` errors), `vitest run` (`53/53` passed across `6` files), `tsup` ESM + DTS build (`dist/index.js`, `dist/cli.js`).
+- **Adversarial & Blind Seam Review:** Passed Guard the Bar & blind pass on `src/index.ts` vs `architecture/schemas.md` §2; resolved all findings (fixed regex backtracking on `href`/`url()` in `scene-builder.ts`, layered `bgRgba -> slotComposites (with dest-in rounded mask) -> fgChromeRgba` so `sensorCutout`/`borderRing`/`split-diff` divider/rounded corners are preserved, routed `cascade` multi-slot to `resvg`, downscaled `> 4096` inputs in `validateImageBuffer`, enabled `iconSvg`/`iconBuffer` without `spec.typography`, and added edge-case tests).

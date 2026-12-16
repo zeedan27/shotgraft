@@ -80,6 +80,34 @@ export {
 	rgbToOklch,
 } from "./engine/oklch-palette.js";
 export type {
+	ComposeSlotInput,
+	RenderMockupInput,
+	RenderMockupResult,
+	RenderOptions,
+} from "./renderer/pipeline.js";
+export {
+	composeMockup,
+	renderHeroBanner,
+	renderMockup,
+} from "./renderer/pipeline.js";
+export type {
+	RasterizeOptions,
+	RasterizeRgbaResult,
+} from "./renderer/rasterizer.js";
+export {
+	rasterizeSvgToPng,
+	rasterizeSvgToRgba,
+} from "./renderer/rasterizer.js";
+export type {
+	DarkLightPairOptions,
+	DarkLightPairResult,
+} from "./renderer/readme-assets.js";
+export {
+	canonicalizeShotSpecJson,
+	generatePictureMarkdown,
+	renderDarkLightPair,
+} from "./renderer/readme-assets.js";
+export type {
 	BundledFontAsset,
 	BundledFonts,
 	ResolvedSceneInput,

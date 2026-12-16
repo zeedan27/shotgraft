@@ -145,11 +145,11 @@
 - **Consumes:** `src/contracts/*`, `src/security/input-guard.ts`, `src/engine/*`, `src/templates/*`, `@resvg/resvg-js`, `sharp`
 - **Produces:** `rasterizeSvgToPng()` (`loadSystemFonts: false`, bundled `fontFiles`, `<= 4096` guard), `renderMockup()`, `composeMockup()`, `renderHeroBanner()`, `renderDarkLightPair()`, `generatePictureMarkdown()`, `canonicalizeShotSpecJson()`, completing the full `src/index.ts` public API.
 - **Key test cases (literal expectations):** Real PNG output (`89504e47`) with exact pixel dimensions at `pixelRatio: 1` and `2`; `auto-mesh` extracts deterministic `paletteStops`; all 3 perspective presets (`tilt-left`, `tilt-right`, `isometric-float`) invoke `warpHomography` and produce crisp PNGs; `composeMockup` renders 2–4 inputs across `side-by-side`/`cascade`/`bento-grid`; `renderHeroBanner` produces `1600×500` PNG; repeat calls produce identical `svgString`, `paletteStops`, and canonical `.shotspec.json`; warm 2D render on `1920×1080` completes `<= 200 ms` and warm 3D render completes `<= 500 ms`; pure in-memory with zero disk writes.
-- [ ] Create `architecture/renderer.md` SOP
-- [ ] Write failing `tests/renderer.test.ts` and verify RED
-- [ ] Implement 4 code files and verify GREEN + `pnpm run check`
-- [ ] Pass Guard the Bar + fresh read-only adversarial review (blind pass on public API seam)
-- [ ] Flush `task_plan.md`, `progress.md`, and commit Slice 6
+- [x] Create `architecture/renderer.md` SOP
+- [x] Write failing `tests/renderer.test.ts` and verify RED
+- [x] Implement 4 code files and verify GREEN + `pnpm run check`
+- [x] Pass Guard the Bar + fresh read-only adversarial review (blind pass on public API seam)
+- [x] Flush `task_plan.md`, `progress.md`, and commit Slice 6
 
 #### Slice 7 — Stdio MCP Server (`shotgraft mcp` — 5 `G01`–`G16`-Compliant Tools) _(4 code files)_
 

@@ -1,0 +1,250 @@
+import sharp from "sharp";
+import { describe, expect, it } from "vitest";
+import { ShotgraftError } from "../src/contracts/envelopes.js";
+import {
+	canonicalizeShotSpecJson,
+	composeMockup,
+	generatePictureMarkdown,
+	renderDarkLightPair,
+	renderHeroBanner,
+	renderMockup,
+} from "../src/index.js";
+
+const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+async function makeSyntheticPng(
+	width: number,
+	height: number,
+): Promise<Buffer> {
+	const raw = Buffer.alloc(width * height * 4);
+	for (let y = 0; y < height; y++) {
+		for (let x = 0; x < width; x++) {
+			const idx = (y * width + x) * 4;
+			raw[idx] = Math.round((x / width) * 200) + 30;
+			raw[idx + 1] = Math.round((y / height) * 180) + 40;
+			raw[idx + 2] = 190;
+			raw[idx + 3] = 255;
+		}
+	}
+	return sharp(raw, { raw: { width, height, channels: 4 } })
+		.png()
+		.toBuffer();
+}
+
+async function expectAsyncErrorCode(
+	fn: () => Promise<unknown>,
+	expectedCode: string,
+): Promise<void> {
+	let caught: unknown;
+	try {
+		await fn();
+	} catch (err) {
+		caught = err;
+	}
+	expect(caught).toBeInstanceOf(ShotgraftError);
+	expect((caught as ShotgraftError).code).toBe(expectedCode);
+}
+
+describe("Core Headless Rendering Pipeline", () => {
+	it("renders real PNG bytes with exact dimensions at pixelRatio 1 and 2", async () => {
+		const inputPng = await makeSyntheticPng(640, 360);
+
+		const res1 = await renderMockup(inputPng, {
+			canvas: { preset: "readme-preview", pixelRatio: 1 },
+			frame: { style: "macos-dark", title: "App" },
+		});
+		expect(Array.from(res1.pngBuffer.subarray(0, 8))).toEqual(PNG_MAGIC);
+		expect(res1.width).toBe(1600);
+		expect(res1.height).toBe(900);
+		const meta1 = await sharp(res1.pngBuffer).metadata();
+		expect(meta1.width).toBe(1600);
+		expect(meta1.height).toBe(900);
+
+		const res2 = await renderMockup(inputPng, {
+			canvas: { preset: "readme-preview", pixelRatio: 2 },
+			frame: { style: "macos-dark", title: "App" },
+		});
+		expect(res2.width).toBe(3200);
+		expect(res2.height).toBe(1800);
+		const meta2 = await sharp(res2.pngBuffer).metadata();
+		expect(meta2.width).toBe(3200);
+		expect(meta2.height).toBe(1800);
+	});
+
+	it("extracts deterministic OKLCH paletteStops and produces byte-identical svgString and canonical JSON", async () => {
+		const inputPng = await makeSyntheticPng(320, 200);
+		const spec = {
+			background: { preset: "auto-mesh" as const },
+			frame: { style: "browser-arc" as const, url: "shotgraft.dev" },
+		};
+
+		const a = await renderMockup(inputPng, spec);
+		const b = await renderMockup(inputPng, spec);
+
+		expect(a.paletteStops).toHaveLength(3);
+		for (const stop of a.paletteStops) {
+			expect(stop).toMatch(/^#[0-9a-f]{6}$/i);
+		}
+		expect(a.paletteStops).toEqual(b.paletteStops);
+		expect(a.svgString).toBe(b.svgString);
+		expect(canonicalizeShotSpecJson(a.resolvedSpec)).toBe(
+			canonicalizeShotSpecJson(b.resolvedSpec),
+		);
+	});
+
+	it("renders all 3 perspective presets (tilt-left, tilt-right, isometric-float) with exact dimensions", async () => {
+		const inputPng = await makeSyntheticPng(400, 250);
+		for (const preset of [
+			"tilt-left",
+			"tilt-right",
+			"isometric-float",
+		] as const) {
+			const res = await renderMockup(inputPng, {
+				canvas: { preset: "og-card" },
+				perspective: { preset },
+			});
+			expect(Array.from(res.pngBuffer.subarray(0, 8))).toEqual(PNG_MAGIC);
+			const meta = await sharp(res.pngBuffer).metadata();
+			expect(meta.width).toBe(1200);
+			expect(meta.height).toBe(630);
+		}
+	});
+
+	it("renders ANSI terminal text cleanly without Satori", async () => {
+		const res = await renderMockup(
+			{ ansiText: "\u001b[32mPASS\u001b[0m tests/renderer.test.ts" },
+			{
+				frame: { style: "terminal-ghostty", title: "vitest" },
+			},
+		);
+		expect(Array.from(res.pngBuffer.subarray(0, 8))).toEqual(PNG_MAGIC);
+		expect(res.svgString).toContain("PASS");
+		expect(res.svgString).not.toContain("<path");
+	});
+
+	it("composes 2-4 inputs across side-by-side, cascade, and bento-grid and rejects invalid counts", async () => {
+		const imgA = await makeSyntheticPng(320, 200);
+		const imgB = await makeSyntheticPng(320, 200);
+		const imgC = await makeSyntheticPng(320, 200);
+
+		for (const kind of ["side-by-side", "cascade", "bento-grid"] as const) {
+			const res = await composeMockup(
+				[
+					{ imageBuffer: imgA, caption: "Step 1" },
+					{ imageBuffer: imgB, caption: "Step 2" },
+					{ ansiText: "\u001b[36mDone\u001b[0m", caption: "CLI" },
+				],
+				{
+					layout: { kind },
+					canvas: { preset: "bento-2x2" },
+				},
+			);
+			expect(Array.from(res.pngBuffer.subarray(0, 8))).toEqual(PNG_MAGIC);
+			const meta = await sharp(res.pngBuffer).metadata();
+			expect(meta.width).toBe(1600);
+			expect(meta.height).toBe(1000);
+		}
+
+		await expectAsyncErrorCode(() => composeMockup([]), "VALIDATION_ERROR");
+		await expectAsyncErrorCode(
+			() =>
+				composeMockup([
+					{ imageBuffer: imgA },
+					{ imageBuffer: imgB },
+					{ imageBuffer: imgC },
+					{ imageBuffer: imgA },
+					{ imageBuffer: imgB },
+				]),
+			"VALIDATION_ERROR",
+		);
+	});
+
+	it("renders 1600x500 hero banner with Satori vector typography and sanitized SVG or Buffer icon", async () => {
+		const iconSvg =
+			'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#6366f1"/></svg>';
+		const res = await renderHeroBanner(
+			{
+				typography: {
+					badge: "v0.1.0",
+					title: "shotgraft",
+					subtitle: "Deterministic local mockup engine",
+					position: "top",
+				},
+			},
+			{ iconSvg },
+		);
+		expect(res.width).toBe(1600);
+		expect(res.height).toBe(500);
+		expect(res.svgString).toContain("<path");
+		const meta = await sharp(res.pngBuffer).metadata();
+		expect(meta.width).toBe(1600);
+		expect(meta.height).toBe(500);
+
+		const iconBuf = await makeSyntheticPng(64, 64);
+		const iconOnlyRes = await renderHeroBanner({}, { iconBuffer: iconBuf });
+		expect(iconOnlyRes.svgString).toContain("data:image/png;base64,");
+		expect(Array.from(iconOnlyRes.pngBuffer.subarray(0, 8))).toEqual(PNG_MAGIC);
+	});
+
+	it("renders frame.style none with rounded corners and pixelRatio 2 with 3D perspective", async () => {
+		const inputPng = await makeSyntheticPng(320, 200);
+		const rounded = await renderMockup(inputPng, {
+			frame: { style: "none", cornerRadius: 24, borderRing: true },
+			shadow: { preset: "soft", intensity: 1 },
+		});
+		expect(Array.from(rounded.pngBuffer.subarray(0, 8))).toEqual(PNG_MAGIC);
+
+		const retina3d = await renderMockup(inputPng, {
+			canvas: { preset: "og-card", pixelRatio: 2 },
+			perspective: { preset: "tilt-right" },
+		});
+		const meta = await sharp(retina3d.pngBuffer).metadata();
+		expect(meta.width).toBe(2400);
+		expect(meta.height).toBe(1260);
+	});
+
+	it("renders dark/light pair with GitHub <picture> Markdown and sorted canonical JSON", async () => {
+		const inputPng = await makeSyntheticPng(320, 200);
+		const pair = await renderDarkLightPair(inputPng, {
+			darkSrc: "docs/assets/hero-dark.png",
+			lightSrc: "docs/assets/hero-light.png",
+			alt: 'Shotgraft "Preview" & Hero',
+		});
+
+		expect(pair.dark.resolvedSpec.theme).toBe("dark");
+		expect(pair.light.resolvedSpec.theme).toBe("light");
+		expect(pair.pictureMarkdown).toContain("<picture>");
+		expect(pair.pictureMarkdown).toContain(
+			'media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png"',
+		);
+		expect(pair.pictureMarkdown).toContain(
+			'media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.png"',
+		);
+		expect(pair.pictureMarkdown).toContain("&quot;Preview&quot; &amp; Hero");
+
+		const md = generatePictureMarkdown("a-dark.png", "a-light.png", "Demo");
+		expect(md).toContain("<picture>");
+		expect(canonicalizeShotSpecJson({ b: 1, a: { d: 2, c: 3 } })).toBe(
+			'{\n  "a": {\n    "c": 3,\n    "d": 2\n  },\n  "b": 1\n}\n',
+		);
+	});
+
+	it("meets warm 2D (<= 200 ms) and warm 3D (<= 500 ms local / <= 1000 ms CI) targets on 1920x1080 input", async () => {
+		const input1080p = await makeSyntheticPng(1920, 1080);
+
+		// Warmup
+		await renderMockup(input1080p, { perspective: { preset: "none" } });
+		const r2d = await renderMockup(input1080p, {
+			perspective: { preset: "none" },
+		});
+		expect(r2d.durationMs).toBeLessThanOrEqual(200);
+
+		// Warmup 3D
+		await renderMockup(input1080p, { perspective: { preset: "tilt-left" } });
+		const r3d = await renderMockup(input1080p, {
+			perspective: { preset: "tilt-left" },
+		});
+		const limit3d = process.env.CI ? 1000 : 500;
+		expect(r3d.durationMs).toBeLessThanOrEqual(limit3d);
+	});
+});

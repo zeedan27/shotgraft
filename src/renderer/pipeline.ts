@@ -1,0 +1,566 @@
+import sharp, { type OverlayOptions } from "sharp";
+import { ShotgraftError } from "../contracts/envelopes.js";
+import {
+	CANVAS_DIMENSIONS,
+	MAX_OUTPUT_DIMENSION,
+	type ShotSpec,
+	type ShotSpecInput,
+	ShotSpecSchema,
+} from "../contracts/shot-spec.js";
+import { MAX_ANSI_TEXT_LENGTH } from "../engine/ansi-parser.js";
+import { PERSPECTIVE_QUADS, warpHomography } from "../engine/homography.js";
+import {
+	extractOklchPalette,
+	MAX_INPUT_PIXELS,
+} from "../engine/oklch-palette.js";
+import {
+	assertFileSizeWithinLimit,
+	sanitizeSvgContent,
+} from "../security/input-guard.js";
+import {
+	buildSceneSvg,
+	computeTypographyBox,
+	renderTypographyOverlay,
+	type SceneSlot,
+} from "../templates/index.js";
+import { buildSceneSvgWithMeta } from "../templates/scene-builder.js";
+import { rasterizeSvgToPng, rasterizeSvgToRgba } from "./rasterizer.js";
+
+export interface RenderOptions {
+	iconSvg?: string;
+	iconBuffer?: Buffer | Uint8Array;
+}
+
+export interface RenderMockupResult {
+	pngBuffer: Buffer;
+	svgString: string;
+	resolvedSpec: ShotSpec;
+	width: number;
+	height: number;
+	paletteStops: string[];
+	durationMs: number;
+}
+
+export type RenderMockupInput =
+	| Buffer
+	| Uint8Array
+	| {
+			ansiText: string;
+	  };
+
+export interface ComposeSlotInput {
+	imageBuffer?: Buffer | Uint8Array;
+	ansiText?: string;
+	caption?: string;
+}
+
+const DEFAULT_DARK_STOPS = ["#0f172a", "#1e1b4b", "#4f46e5"] as const;
+const DEFAULT_LIGHT_STOPS = ["#e2e8f0", "#cbd5e1", "#93c5fd"] as const;
+
+function parseShotSpec(raw?: Partial<ShotSpecInput>): ShotSpec {
+	const parsed = ShotSpecSchema.safeParse(raw ?? {});
+	if (!parsed.success) {
+		throw new ShotgraftError(
+			"VALIDATION_ERROR",
+			parsed.error.issues
+				.map((i) => `${i.path.join(".")}: ${i.message}`)
+				.join("; "),
+		);
+	}
+	return parsed.data;
+}
+
+function resolveCanvasDimensions(spec: ShotSpec): {
+	baseWidth: number;
+	baseHeight: number;
+	outWidth: number;
+	outHeight: number;
+} {
+	let baseWidth: number;
+	let baseHeight: number;
+	if (spec.canvas.preset === "custom") {
+		baseWidth = spec.canvas.width ?? 1600;
+		baseHeight = spec.canvas.height ?? 900;
+	} else {
+		const dims = CANVAS_DIMENSIONS[spec.canvas.preset];
+		baseWidth = dims.width;
+		baseHeight = dims.height;
+	}
+
+	const outWidth = baseWidth * spec.canvas.pixelRatio;
+	const outHeight = baseHeight * spec.canvas.pixelRatio;
+	if (outWidth > MAX_OUTPUT_DIMENSION || outHeight > MAX_OUTPUT_DIMENSION) {
+		throw new ShotgraftError(
+			"PIXEL_LIMIT_EXCEEDED",
+			`Output dimensions ${outWidth}x${outHeight} exceed ${MAX_OUTPUT_DIMENSION}px limit`,
+			{ outWidth, outHeight, maxDimension: MAX_OUTPUT_DIMENSION },
+		);
+	}
+
+	return { baseWidth, baseHeight, outWidth, outHeight };
+}
+
+async function validateImageBuffer(
+	raw: Buffer | Uint8Array,
+	maxW: number,
+	maxH: number,
+): Promise<{ dataUri: string; buffer: Buffer }> {
+	const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+	assertFileSizeWithinLimit(buf.byteLength);
+
+	try {
+		const instance = sharp(buf, { limitInputPixels: MAX_INPUT_PIXELS });
+		const meta = await instance.metadata();
+		if (!meta.width || !meta.height) {
+			throw new ShotgraftError(
+				"UNSUPPORTED_FORMAT",
+				"Input image lacks valid dimensions",
+			);
+		}
+		if (meta.width * meta.height > MAX_INPUT_PIXELS) {
+			throw new ShotgraftError(
+				"PIXEL_LIMIT_EXCEEDED",
+				`Input image (${meta.width}x${meta.height}) exceeds 64 MP limit`,
+			);
+		}
+
+		const needsResize =
+			meta.width > MAX_OUTPUT_DIMENSION || meta.height > MAX_OUTPUT_DIMENSION;
+		if (
+			!needsResize &&
+			(meta.format === "png" ||
+				meta.format === "jpeg" ||
+				meta.format === "webp")
+		) {
+			return {
+				dataUri: `data:image/${meta.format};base64,${buf.toString("base64")}`,
+				buffer: buf,
+			};
+		}
+
+		const converted = await (needsResize
+			? instance.resize({
+					width: maxW,
+					height: maxH,
+					fit: "inside",
+					withoutEnlargement: true,
+				})
+			: instance
+		)
+			.png({ compressionLevel: 1 })
+			.toBuffer();
+		return {
+			dataUri: `data:image/png;base64,${converted.toString("base64")}`,
+			buffer: converted,
+		};
+	} catch (err) {
+		if (err instanceof ShotgraftError) throw err;
+		const msg = err instanceof Error ? err.message : String(err);
+		if (/pixel limit/i.test(msg)) {
+			throw new ShotgraftError("PIXEL_LIMIT_EXCEEDED", msg);
+		}
+		throw new ShotgraftError(
+			"UNSUPPORTED_FORMAT",
+			`Unable to decode input image: ${msg}`,
+		);
+	}
+}
+
+async function resolveIconDataUri(
+	options?: RenderOptions,
+): Promise<string | undefined> {
+	if (!options) return undefined;
+	if (options.iconSvg !== undefined) {
+		const safeSvg = sanitizeSvgContent(options.iconSvg);
+		return `data:image/svg+xml;base64,${Buffer.from(safeSvg, "utf8").toString("base64")}`;
+	}
+	if (options.iconBuffer !== undefined) {
+		const validated = await validateImageBuffer(options.iconBuffer, 128, 128);
+		return validated.dataUri;
+	}
+	return undefined;
+}
+
+async function resolvePaletteStops(
+	spec: ShotSpec,
+	primaryBuffer?: Buffer,
+): Promise<string[]> {
+	if (
+		spec.background.paletteStops &&
+		spec.background.paletteStops.length >= 2
+	) {
+		return [...spec.background.paletteStops];
+	}
+	if (spec.background.preset === "auto-mesh" && primaryBuffer) {
+		return await extractOklchPalette(primaryBuffer, 3);
+	}
+	return spec.theme === "light"
+		? [...DEFAULT_LIGHT_STOPS]
+		: [...DEFAULT_DARK_STOPS];
+}
+
+async function executePipeline(
+	spec: ShotSpec,
+	rawSlots: readonly ComposeSlotInput[],
+	options?: RenderOptions,
+): Promise<RenderMockupResult> {
+	const t0 = performance.now();
+	const { baseWidth, baseHeight, outWidth, outHeight } =
+		resolveCanvasDimensions(spec);
+
+	const iconDataUri = await resolveIconDataUri(options);
+	const sceneSlots: SceneSlot[] = [];
+	const slotImageBuffers: (Buffer | undefined)[] = [];
+	let primaryImageBuffer: Buffer | undefined;
+
+	for (let i = 0; i < rawSlots.length; i++) {
+		const slot = rawSlots[i];
+		if (!slot) continue;
+
+		if (slot.imageBuffer !== undefined) {
+			const validated = await validateImageBuffer(
+				slot.imageBuffer,
+				outWidth,
+				outHeight,
+			);
+			if (!primaryImageBuffer) primaryImageBuffer = validated.buffer;
+			slotImageBuffers.push(validated.buffer);
+			sceneSlots.push({
+				id: `slot-${i}`,
+				imageDataUri: validated.dataUri,
+				caption: slot.caption,
+			});
+		} else if (slot.ansiText !== undefined) {
+			if (slot.ansiText.length > MAX_ANSI_TEXT_LENGTH) {
+				throw new ShotgraftError(
+					"VALIDATION_ERROR",
+					`ansiText exceeds ${MAX_ANSI_TEXT_LENGTH} character limit`,
+				);
+			}
+			slotImageBuffers.push(undefined);
+			sceneSlots.push({
+				id: `slot-${i}`,
+				ansiText: slot.ansiText,
+				caption: slot.caption,
+			});
+		} else {
+			throw new ShotgraftError(
+				"VALIDATION_ERROR",
+				`Slot ${i} must provide either imageBuffer or ansiText`,
+			);
+		}
+	}
+
+	const paletteStops = await resolvePaletteStops(spec, primaryImageBuffer);
+
+	let typographySvg: string | undefined;
+	if (
+		iconDataUri ||
+		(spec.typography &&
+			(spec.typography.badge ||
+				spec.typography.title ||
+				spec.typography.subtitle))
+	) {
+		const box = computeTypographyBox(
+			spec,
+			baseWidth,
+			baseHeight,
+			sceneSlots.length,
+		);
+		const renderedTypo = await renderTypographyOverlay({
+			typography: spec.typography ?? { position: "top" },
+			theme: spec.theme,
+			width: box.width,
+			height: box.height,
+			iconDataUri,
+			align: box.align,
+		});
+		if (renderedTypo) typographySvg = renderedTypo;
+	}
+
+	const sceneInput = {
+		spec,
+		width: baseWidth,
+		height: baseHeight,
+		paletteStops,
+		slots: sceneSlots,
+		typographySvg,
+		iconDataUri,
+	};
+	const svgString = buildSceneSvg(sceneInput);
+
+	let pngBuffer: Buffer;
+	const hasRasterSlots = slotImageBuffers.some((b) => b !== undefined);
+
+	if (spec.perspective.preset === "none" && !spec.perspective.quad) {
+		const isOverlappingCascade =
+			spec.layout.kind === "cascade" && sceneSlots.length > 1;
+		if (hasRasterSlots && !isOverlappingCascade) {
+			const { svgString: bgSvg } = buildSceneSvgWithMeta(sceneInput, {
+				fastRasterShadow: true,
+				omitBezels: true,
+			});
+			const { svgString: fgChromeSvg, slotBoxes } = buildSceneSvgWithMeta(
+				sceneInput,
+				{
+					fastRasterShadow: true,
+					omitBackgroundAndGrain: true,
+					omitSlotImages: true,
+				},
+			);
+			const scale = spec.canvas.pixelRatio;
+
+			const slotTasks = slotBoxes.map(async (meta) => {
+				const buf = slotImageBuffers[meta.slotIndex];
+				if (!buf) return undefined;
+				const targetW = Math.max(1, Math.round(meta.contentBox.width * scale));
+				const targetH = Math.max(1, Math.round(meta.contentBox.height * scale));
+				let pipeline = sharp(buf, { limitInputPixels: MAX_INPUT_PIXELS })
+					.resize(targetW, targetH, { fit: "cover" })
+					.ensureAlpha();
+
+				const r = Math.round(meta.contentBox.cornerRadius * scale);
+				if (r > 0) {
+					const maskSvg = Buffer.from(
+						`<svg xmlns="http://www.w3.org/2000/svg" width="${targetW}" height="${targetH}"><rect width="${targetW}" height="${targetH}" rx="${r}" fill="#ffffff"/></svg>`,
+					);
+					pipeline = pipeline.composite([{ input: maskSvg, blend: "dest-in" }]);
+				}
+
+				const raw = await pipeline.raw().toBuffer();
+				return {
+					input: raw,
+					raw: { width: targetW, height: targetH, channels: 4 as const },
+					left: Math.round(meta.contentBox.x * scale),
+					top: Math.round(meta.contentBox.y * scale),
+				};
+			});
+
+			const [bgRgba, fgChromeRgba, ...resolvedSlots] = await Promise.all([
+				Promise.resolve(
+					rasterizeSvgToRgba(bgSvg, {
+						width: baseWidth,
+						height: baseHeight,
+						fitToWidth: outWidth,
+					}),
+				),
+				Promise.resolve(
+					rasterizeSvgToRgba(fgChromeSvg, {
+						width: baseWidth,
+						height: baseHeight,
+						fitToWidth: outWidth,
+					}),
+				),
+				...slotTasks,
+			]);
+
+			const composites: OverlayOptions[] = [
+				...resolvedSlots.filter(
+					(s): s is NonNullable<typeof s> => s !== undefined,
+				),
+				{
+					input: fgChromeRgba.pixels,
+					raw: {
+						width: fgChromeRgba.width,
+						height: fgChromeRgba.height,
+						channels: 4,
+					},
+					left: 0,
+					top: 0,
+				},
+			];
+			pngBuffer = await sharp(bgRgba.pixels, {
+				raw: {
+					width: bgRgba.width,
+					height: bgRgba.height,
+					channels: 4,
+				},
+			})
+				.composite(composites)
+				.png({ compressionLevel: 1 })
+				.toBuffer();
+		} else {
+			const { svgString: fastSvg } = buildSceneSvgWithMeta(sceneInput, {
+				fastRasterShadow: true,
+			});
+			pngBuffer = rasterizeSvgToPng(fastSvg, {
+				width: baseWidth,
+				height: baseHeight,
+				fitToWidth: outWidth,
+			});
+		}
+	} else {
+		const quad =
+			spec.perspective.quad ??
+			(spec.perspective.preset !== "none"
+				? PERSPECTIVE_QUADS[spec.perspective.preset]
+				: undefined);
+		if (!quad) {
+			throw new ShotgraftError(
+				"VALIDATION_ERROR",
+				"Perspective warp requires a preset or valid quad",
+			);
+		}
+
+		// Background + grain layer at full output resolution
+		const bgSpec: ShotSpec = { ...spec, typography: undefined };
+		const bgSvg = buildSceneSvg({
+			spec: bgSpec,
+			width: baseWidth,
+			height: baseHeight,
+			paletteStops,
+			slots: [],
+		});
+		const bgRgba = rasterizeSvgToRgba(bgSvg, {
+			width: baseWidth,
+			height: baseHeight,
+			fitToWidth: outWidth,
+		});
+
+		// Foreground bezels on transparent background at bounded warp width for <500ms 3D latency
+		const fgSpec: ShotSpec = {
+			...spec,
+			background: { ...spec.background, preset: "transparent" },
+			grain: { ...spec.grain, enabled: false },
+			typography: undefined,
+		};
+		const { svgString: fgSvg } = buildSceneSvgWithMeta(
+			{
+				spec: fgSpec,
+				width: baseWidth,
+				height: baseHeight,
+				paletteStops,
+				slots: sceneSlots,
+			},
+			{ fastRasterShadow: true },
+		);
+		const warpW = Math.min(outWidth, 480);
+		const fgRgba = rasterizeSvgToRgba(fgSvg, {
+			width: baseWidth,
+			height: baseHeight,
+			fitToWidth: warpW,
+		});
+		const warped = warpHomography(
+			fgRgba.pixels,
+			fgRgba.width,
+			fgRgba.height,
+			quad,
+			{ supersample: 2 },
+		);
+
+		const fgScaled = await sharp(warped.data, {
+			raw: { width: warped.width, height: warped.height, channels: 4 },
+		})
+			.resize(outWidth, outHeight, { kernel: "lanczos3" })
+			.raw()
+			.toBuffer();
+
+		const composites: OverlayOptions[] = [
+			{
+				input: fgScaled,
+				raw: { width: outWidth, height: outHeight, channels: 4 },
+				left: 0,
+				top: 0,
+			},
+		];
+
+		if (typographySvg) {
+			const box = computeTypographyBox(
+				spec,
+				baseWidth,
+				baseHeight,
+				sceneSlots.length,
+			);
+			const scale = spec.canvas.pixelRatio;
+			const typoPng = rasterizeSvgToPng(typographySvg, {
+				width: box.width,
+				height: box.height,
+				fitToWidth: box.width * scale,
+			});
+			composites.push({
+				input: typoPng,
+				left: Math.round(box.x * scale),
+				top: Math.round(box.y * scale),
+			});
+		}
+
+		pngBuffer = await sharp(bgRgba.pixels, {
+			raw: { width: bgRgba.width, height: bgRgba.height, channels: 4 },
+		})
+			.composite(composites)
+			.png({ compressionLevel: 1 })
+			.toBuffer();
+	}
+
+	const durationMs = Number((performance.now() - t0).toFixed(2));
+	return {
+		pngBuffer,
+		svgString,
+		resolvedSpec: spec,
+		width: outWidth,
+		height: outHeight,
+		paletteStops,
+		durationMs,
+	};
+}
+
+export async function renderMockup(
+	input: RenderMockupInput,
+	shotSpec?: Partial<ShotSpecInput>,
+	options?: RenderOptions,
+): Promise<RenderMockupResult> {
+	const spec = parseShotSpec(shotSpec);
+	const slot: ComposeSlotInput =
+		input instanceof Uint8Array || Buffer.isBuffer(input)
+			? { imageBuffer: input }
+			: { ansiText: input.ansiText };
+	return executePipeline(spec, [slot], options);
+}
+
+export async function composeMockup(
+	inputs: readonly ComposeSlotInput[],
+	shotSpec?: Partial<ShotSpecInput>,
+	options?: RenderOptions,
+): Promise<RenderMockupResult> {
+	if (inputs.length < 1 || inputs.length > 4) {
+		throw new ShotgraftError(
+			"VALIDATION_ERROR",
+			`composeMockup requires 1 to 4 inputs, received ${inputs.length}`,
+			{ count: inputs.length },
+		);
+	}
+
+	const mergedSpec: Partial<ShotSpecInput> = {
+		...shotSpec,
+		layout: {
+			kind: shotSpec?.layout?.kind ?? "side-by-side",
+			gap: shotSpec?.layout?.gap ?? 32,
+			columns: shotSpec?.layout?.columns,
+		},
+	};
+	const spec = parseShotSpec(mergedSpec);
+	return executePipeline(spec, inputs, options);
+}
+
+export async function renderHeroBanner(
+	shotSpec: Partial<ShotSpecInput>,
+	options?: RenderOptions,
+): Promise<RenderMockupResult> {
+	const mergedSpec: Partial<ShotSpecInput> = {
+		...shotSpec,
+		canvas: {
+			preset: shotSpec.canvas?.preset ?? "readme-hero",
+			width: shotSpec.canvas?.width,
+			height: shotSpec.canvas?.height,
+			padding: shotSpec.canvas?.padding ?? 64,
+			pixelRatio: shotSpec.canvas?.pixelRatio ?? 1,
+		},
+		layout: {
+			kind: shotSpec.layout?.kind ?? "hero-banner",
+			gap: shotSpec.layout?.gap ?? 32,
+			columns: shotSpec.layout?.columns,
+		},
+	};
+	const spec = parseShotSpec(mergedSpec);
+	return executePipeline(spec, [], options);
+}
