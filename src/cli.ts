@@ -3,28 +3,16 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { Command, CommanderError } from "commander";
-import {
-	executeHeroCommand,
-	type HeroCommandOptions,
-} from "./cli/hero-command.js";
-import {
-	executeRenderCommand,
-	type RenderCommandOptions,
-} from "./cli/render-command.js";
+import type { HeroCommandOptions } from "./cli/hero-command.js";
+import type { RenderCommandOptions } from "./cli/render-command.js";
 import {
 	errorEnvelope,
 	logStderr,
 	okEnvelope,
 	ShotgraftError,
 } from "./contracts/envelopes.js";
-import {
-	listPresets,
-	PRESET_CATEGORIES,
-	type PresetCategory,
-} from "./contracts/shot-spec.js";
+import type { PresetCategory } from "./contracts/shot-spec.js";
 import { SUPPORTED_CLIENTS } from "./install/clients.js";
-import { installMcpClient } from "./install/installer.js";
-import { startStdioMcpServer } from "./mcp/index.js";
 
 export interface CliIo {
 	stdout: (chunk: string) => void;
@@ -36,8 +24,11 @@ const DEFAULT_IO: CliIo = {
 	stderr: (chunk) => process.stderr.write(chunk),
 };
 
-function isPresetCategory(value: string): value is PresetCategory {
-	return (PRESET_CATEGORIES as readonly string[]).includes(value);
+function isPresetCategory(
+	value: string,
+	categories: readonly string[],
+): value is PresetCategory {
+	return categories.includes(value);
 }
 
 export function createCli(
@@ -89,6 +80,7 @@ export function createCli(
 		.option("--sidecar", "Write a matching .shotspec.json sidecar")
 		.option("--json", "Emit machine-readable JSON envelope")
 		.action(async (inputs: string[], opts: RenderCommandOptions) => {
+			const { executeRenderCommand } = await import("./cli/render-command.js");
 			const result = await executeRenderCommand(inputs, opts, workspaceRoot);
 			if (opts.json) {
 				io.stdout(`${JSON.stringify(okEnvelope(result))}\n`);
@@ -123,6 +115,7 @@ export function createCli(
 		.option("--sidecar", "Write a matching .shotspec.json sidecar")
 		.option("--json", "Emit machine-readable JSON envelope")
 		.action(async (opts: HeroCommandOptions) => {
+			const { executeHeroCommand } = await import("./cli/hero-command.js");
 			const result = await executeHeroCommand(opts, workspaceRoot);
 			if (opts.json) {
 				io.stdout(`${JSON.stringify(okEnvelope(result))}\n`);
@@ -145,8 +138,11 @@ export function createCli(
 			"all",
 		)
 		.option("--json", "Emit machine-readable JSON envelope")
-		.action((opts: { category: string; json?: boolean }) => {
-			if (!isPresetCategory(opts.category)) {
+		.action(async (opts: { category: string; json?: boolean }) => {
+			const { listPresets, PRESET_CATEGORIES } = await import(
+				"./contracts/shot-spec.js"
+			);
+			if (!isPresetCategory(opts.category, PRESET_CATEGORIES)) {
 				throw new ShotgraftError(
 					"VALIDATION_ERROR",
 					`Invalid preset category "${opts.category}". Valid categories: ${PRESET_CATEGORIES.join(", ")}`,
@@ -171,6 +167,7 @@ export function createCli(
 			"Workspace root directory for contained file operations",
 		)
 		.action(async (opts: { workspace?: string }) => {
+			const { startStdioMcpServer } = await import("./mcp/index.js");
 			await startStdioMcpServer({
 				workspaceRoot: opts.workspace
 					? path.resolve(opts.workspace)
@@ -197,6 +194,7 @@ export function createCli(
 				dryRun?: boolean;
 				json?: boolean;
 			}) => {
+				const { installMcpClient } = await import("./install/installer.js");
 				const summary = await installMcpClient({
 					client: opts.client,
 					serverName: opts.serverName,

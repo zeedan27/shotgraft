@@ -203,3 +203,17 @@ Verified installed locally in `C:\Users\Zeedan\.gemini\config\skills` and `C:\Us
 - **Compiled CLI Smoke:** `node dist/cli.js install --help` (`0`), `node dist/cli.js install --client all --dry-run --json` (`0`, 8 clients), `node dist/cli.js install --client cursor --server-name __proto__ --json` (`2`, `VALIDATION_ERROR`).
 - **Canonical Check (`pnpm run check`):** `biome check .` (`63` files, `0` errors), `tsc --noEmit` (`0` errors), `vitest run` (`73/73` passed across `9` files), `tsup` ESM + DTS build (`dist/cli.js`, `dist/index.js`).
 - **Adversarial & Blind Config-Patcher Reviews:** Passed Guard the Bar; resolved all findings (two-pass fail-closed `--client all` atomicity in `installer.ts`, `INSTALL_ERROR` wrapping around `readFileSync`/`writeFileAtomic`, `rootKey` identifier validation, `[[array_of_tables]]` boundary stop, multi-line TOML `args` span replacement, conflicting dotted/inline TOML key rejection, and expanded negative-path tests).
+
+---
+
+## Cycle 1 — Phase 3, Slice 10: Agent Skill & Compiled-Binary E2E Suite (2026-12-16)
+
+### Implemented & Verified
+
+- **SOP:** [architecture/skill.md](file:///d:/Projects/shotgraft/architecture/skill.md)
+- **Deliverable & Code:** `skills/shotgraft/SKILL.md`, `src/cli.ts` (lazy-loaded `render-command`, `hero-command`, `mcp`, `installer`, and `shot-spec` so `--help`, `presets`, and `install` start without loading native/SDK heavy modules)
+- **Tests:** `tests/e2e-integration.test.ts` (`6/6` passing; `79/79` total suite passing; TDD RED verified before implementation).
+- **Compiled CLI Cold Start (`dist/cli.js`):** `--help` `171–203 ms`, `install --client all --dry-run --json` `293–330 ms`, `presets --json` `332–353 ms` (all `<= 500 ms` target).
+- **Compiled E2E & Live Stdio MCP Proof:** Verified `dist/cli.js render --sidecar`, `.shotspec.json` replay, `--dark-light` `<picture>` output, `hero` (`1600×500`), live `StdioClientTransport` JSON-RPC (`5` tools, `< 3000` tokens, zero `anyOf`, `readOnlyHint: true` on `list_presets`, `PATH_CONTAINMENT_ERROR` rejection), live negative-path CLI error envelope + redacted `stderr` JSON log, and compiled `dist/index.js` ESM exports.
+- **Canonical Check (`pnpm run check`):** `biome check .` (`66` files, `0` errors, `0` warnings), `tsc --noEmit` (`0` errors), `vitest run` (`79/79` passed across `10` files), `tsup` ESM + DTS build (`dist/cli.js`, `dist/index.js`).
+- **Adversarial Review:** Passed Guard the Bar; resolved all 3 findings (lazy-loaded `shot-spec.js` in `src/cli.ts`, `isDistStale()` mtime check in `tests/e2e-integration.test.ts`, Windows-escaped `os.homedir()` leak assertions, and reordered E2E tests to prevent Vitest parallel boot-storm contention).

@@ -199,11 +199,11 @@
 - **Target files:** `skills/shotgraft/SKILL.md`, `tests/e2e-integration.test.ts`
 - **Consumes:** Built `dist/index.js`, `dist/cli.js`, `assets/fonts/*`, `skills/shotgraft/SKILL.md`
 - **Produces:** Packaged `skills/shotgraft/SKILL.md` + compiled-binary E2E verification covering `dist/cli.js` cold start (`<= 500 ms`), `render`, `hero`, `presets`, `install --dry-run`, live stdio MCP JSON-RPC roundtrip over `dist/cli.js mcp`, and live negative-path CLI error envelope + `stderr` JSON log proof.
-- [ ] Create `architecture/skill.md` SOP
-- [ ] Write failing `tests/e2e-integration.test.ts` and verify RED
-- [ ] Author `skills/shotgraft/SKILL.md` and verify GREEN + `pnpm run check`
-- [ ] Pass Guard the Bar + fresh read-only adversarial review
-- [ ] Flush `task_plan.md`, `progress.md`, and commit Slice 10
+- [x] Create `architecture/skill.md` SOP
+- [x] Write failing `tests/e2e-integration.test.ts` and verify RED
+- [x] Author `skills/shotgraft/SKILL.md` and verify GREEN + `pnpm run check`
+- [x] Pass Guard the Bar + fresh read-only adversarial review
+- [x] Flush `task_plan.md`, `progress.md`, and commit Slice 10
 
 ### Pre-Checkpoint Convergence Audit (Append-Only)
 
