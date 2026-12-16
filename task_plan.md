@@ -291,9 +291,9 @@
 
 ### Stage 5A — Release Infrastructure, Package Hygiene & Operations Runbook
 
-- [ ] Create `.github/workflows/ci.yml` with `permissions: contents: read`, 40-char pinned Action SHAs (`actions/checkout`, `pnpm/action-setup`, `actions/setup-node`, `gitleaks/gitleaks-action`), running exact canonical `pnpm run check` and `gitleaks` on PRs and pushes to `main`.
-- [ ] Author concise root `README.md` (installation, programmatic library, CLI, 8-client MCP setup, security bounds — zero internal spec jargon) and inspect `npm pack --dry-run` tarball manifest (`dist/`, `assets/fonts/`, `skills/shotgraft/SKILL.md`, `README.md`, `package.json`; confirm zero `.env*`, `.tmp/`, `tests/`, `.agents/`, or secrets included).
-- [ ] Finalize `architecture/maintenance.md` with canonical `pnpm run check` + CI parity, secret & dependency hygiene (`gitleaks`, `pnpm audit`), npm release steps, post-publish rollback procedure (`npm deprecate` / patch release / `npm unpublish` window + numeric vs-baseline rollback criteria: `> 0` test/check failures, `> 200 ms` warm 2D or `> 500 ms` warm 3D p95, or `< 100/100` MCP grade), and Deferred-layer revisit triggers synced with `findings.md`.
+- [x] Create `.github/workflows/ci.yml` with `permissions: contents: read`, 40-char pinned Action SHAs (`actions/checkout`, `pnpm/action-setup`, `actions/setup-node`, `gitleaks/gitleaks-action`), running exact canonical `pnpm run check` and `gitleaks` on PRs and pushes to `main`.
+- [x] Author concise root `README.md` (installation, programmatic library, CLI, 8-client MCP setup, security bounds — zero internal spec jargon) and inspect `npm pack --dry-run` tarball manifest (`dist/`, `assets/fonts/`, `skills/shotgraft/SKILL.md`, `README.md`, `package.json`; confirm zero `.env*`, `.tmp/`, `tests/`, `.agents/`, or secrets included).
+- [x] Finalize `architecture/maintenance.md` with canonical `pnpm run check` + CI parity, secret & dependency hygiene (`gitleaks`, `pnpm audit`), npm release steps, post-publish rollback procedure (`npm deprecate` / patch release / `npm unpublish` window + numeric vs-baseline rollback criteria: `> 0` test/check failures, `> 200 ms` warm 2D or `> 500 ms` warm 3D p95, or `< 100/100` MCP grade), and Deferred-layer revisit triggers synced with `findings.md`.
 
 ### Stage 5B — Production Readiness Gate (Gate 2) & Final Security Audit
 

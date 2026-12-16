@@ -326,3 +326,15 @@ Verified installed locally in `C:\Users\Zeedan\.gemini\config\skills` and `C:\Us
 - **Skills & References Loaded:** `references/caching-and-scaling.md`, `references/skills-and-safety.md` (Deploy Rule), `references/review-and-quality.md`, `requesting-code-review`, and `verification-before-completion`.
 - **Tooling Grounded:** `gitleaks`, `gh`, `npm`, `pnpm`, and sibling `d:\Projects\apigraft\dist\cli.js` available; `.github/workflows/`, root `README.md`, and `git remote` not yet present (scheduled for Stage 5A/5C).
 - **Halt Status:** Expanded Phase 5 (Stages 5A, 5B, 5C) in [task_plan.md](file:///d:/Projects/shotgraft/task_plan.md) and updated [AGENTS.md](file:///d:/Projects/shotgraft/AGENTS.md); stopped awaiting user confirmation to execute **Gate 2 Verification & Security Audit**.
+
+---
+
+## Cycle 1 — Phase 5, Stage 5A: Release Infrastructure, Package Hygiene & Operations Runbook (2026-12-16)
+
+### Implemented & Verified
+
+- **CI Workflow (`.github/workflows/ci.yml`):** Configured `permissions: contents: read`, `pull_request` + `push` (`main`) triggers, concurrency cancellation on PRs, and 40-char commit-SHA-pinned Actions (`actions/checkout@11d5960a326750d5838078e36cf38b85af677262`, `pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1` with `version: "11.5.1"`, `actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020` with `node-version: "22"`, `gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7` with `GITHUB_TOKEN`, `GITLEAKS_ENABLE_COMMENTS: "false"`, `GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"`), executing `pnpm install --frozen-lockfile`, `pnpm run check`, and `pnpm audit --prod`.
+- **Package `README.md` & Tarball Hygiene (`npm pack --dry-run`):** Authored public-facing `README.md` covering installation, CLI reference & exit codes, programmatic library API, 8-client MCP setup, 5 MCP tools, built-in presets, and offline/path-containment/bounds guarantees with zero internal planning jargon. `npm pack --dry-run` verified `37` packaged files (`README.md`, `assets/fonts/*`, `dist/*`, `package.json`, `skills/shotgraft/SKILL.md`; `550.5 kB` packed / `1.4 MB` unpacked) with zero `.env*`, `.tmp/`, `tests/`, `src/`, `architecture/`, `.agents/`, `.github/`, or secrets.
+- **Operations Runbook (`architecture/maintenance.md`):** Documented canonical `pnpm run check` + CI parity, `stderr` pre-redacted JSON logging & `.bak` recovery, `gitleaks` / `pnpm audit` / credential rotation procedures, Gate 2 pre-release checklist, post-publish rollback (`npm dist-tag`, `npm deprecate`, `0.1.0` 72-hour `npm unpublish` / patch release, numeric vs-baseline criteria), and 12-layer Deferred revisit triggers synced 1:1 with `findings.md`.
+- **Adversarial Review (`b22ace32-4b5c-4430-937e-822117805870`):** Fresh read-only review on `.tmp/review-5a.patch` returned `0` Spec findings, `0` Standards findings, and `0` Guard-the-Bar loosenings.
+- **Status:** `Local Checks: PASS` (`biome check .` `68` files, `tsc --noEmit`, `tsup`, `vitest run` `10/10` files / `85/85` tests); `Target Acceptance: NOT PERFORMED (scheduled for Stage 5B/5C after Gate 2)`.
