@@ -2,11 +2,13 @@ import { execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import sharp from "sharp";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import type * as ShotgraftApi from "../src/index.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -149,7 +151,10 @@ describe("Compiled-Binary E2E & Agent Skill Suite (Slice 10)", () => {
 	});
 
 	it("exposes working ESM exports from compiled dist/index.js", async () => {
-		const mod = await import("../dist/index.js");
+		const distIndexUrl = pathToFileURL(
+			path.join(REPO_ROOT, "dist", "index.js"),
+		).href;
+		const mod = (await import(distIndexUrl)) as typeof ShotgraftApi;
 
 		expect(mod.listPresets("frame").frame).toHaveLength(13);
 		const hero = await mod.renderHeroBanner({
