@@ -164,3 +164,16 @@ Verified installed locally in `C:\Users\Zeedan\.gemini\config\skills` and `C:\Us
 - **Performance (`1920×1080` warm renders):** 2D `169.81 ms` (`<= 200 ms` target); 3D `445.2 ms` (`<= 500 ms` target).
 - **Canonical Check (`pnpm run check`):** `biome check .` (`49` files, `0` errors), `tsc --noEmit` (`0` errors), `vitest run` (`53/53` passed across `6` files), `tsup` ESM + DTS build (`dist/index.js`, `dist/cli.js`).
 - **Adversarial & Blind Seam Review:** Passed Guard the Bar & blind pass on `src/index.ts` vs `architecture/schemas.md` §2; resolved all findings (fixed regex backtracking on `href`/`url()` in `scene-builder.ts`, layered `bgRgba -> slotComposites (with dest-in rounded mask) -> fgChromeRgba` so `sensorCutout`/`borderRing`/`split-diff` divider/rounded corners are preserved, routed `cascade` multi-slot to `resvg`, downscaled `> 4096` inputs in `validateImageBuffer`, enabled `iconSvg`/`iconBuffer` without `spec.typography`, and added edge-case tests).
+
+---
+
+## Cycle 1 — Phase 3, Slice 7: Stdio MCP Server (`shotgraft mcp`) (2026-12-16)
+
+### Implemented & Verified
+
+- **SOP:** [architecture/mcp.md](file:///d:/Projects/shotgraft/architecture/mcp.md)
+- **Code (4 files):** `src/mcp/handlers.ts`, `src/mcp/server.ts`, `src/mcp/index.ts`, `src/cli.ts` (`shotgraft mcp [--workspace <dir>]`)
+- **Tests:** `tests/mcp.test.ts` (`7/7` passing; `60/60` total suite passing; TDD RED verified before implementation).
+- **Live Compiled Stdio Smoke (`node dist/cli.js mcp` via `StdioClientTransport`):** `5` tools (`frame_screenshot`, `create_hero_banner`, `compose_layout`, `beautify_readme`, `list_presets`), `1,826` estimated tokens (`< 3,000`), zero `anyOf`, `readOnlyHint: true` on `list_presets`, clean JSON-RPC `stdout`.
+- **Canonical Check (`pnpm run check`):** `biome check .` (`54` files, `0` errors), `tsc --noEmit` (`0` errors), `vitest run` (`60/60` passed across `7` files), `tsup` ESM + DTS build (`dist/cli.js`, `dist/index.js`).
+- **Adversarial & Blind MCP Boundary Review:** `NO CRITICAL/HIGH FINDINGS`; resolved MEDIUM (`withFileTypes: true` + `entry.isFile()` in `beautify_readme` so subdirectories/symlinks in `inputDir` are skipped) and LOW (added `writeSidecar: false`, `ansiText: ""`, and non-file directory test coverage).

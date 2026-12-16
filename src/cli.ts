@@ -14,6 +14,7 @@ import {
 	PRESET_CATEGORIES,
 	type PresetCategory,
 } from "./contracts/shot-spec.js";
+import { startStdioMcpServer } from "./mcp/index.js";
 
 export interface CliIo {
 	stdout: (chunk: string) => void;
@@ -78,6 +79,21 @@ export function createCli(
 			}
 			io.stdout(`${JSON.stringify(catalog, null, 2)}\n`);
 			setExitCode(0);
+		});
+
+	program
+		.command("mcp")
+		.description("Start the shotgraft stdio MCP server")
+		.option(
+			"--workspace <dir>",
+			"Workspace root directory for contained file operations",
+		)
+		.action(async (opts: { workspace?: string }) => {
+			await startStdioMcpServer({
+				workspaceRoot: opts.workspace
+					? path.resolve(opts.workspace)
+					: undefined,
+			});
 		});
 
 	return program;

@@ -159,11 +159,11 @@
 - **Consumes:** `src/contracts/mcp-tools.ts`, `src/security/*`, `src/renderer/*`, `@modelcontextprotocol/sdk`
 - **Produces:** `createShotgraftMcpServer()`, `startStdioMcpServer()`, 5 registered MCP tools (`frame_screenshot`, `create_hero_banner`, `compose_layout`, `beautify_readme`, `list_presets`), `shotgraft mcp` CLI command.
 - **Key test cases (literal expectations):** MCP `tools/list` returns exactly 5 tools passing all `G01`–`G16` rules (`estimatedTokens < 3,000`, `list_presets.annotations.readOnlyHint === true`, zero `anyOf`); `frame_screenshot` works for both `inputPath` and `ansiText` and rejects missing both with `VALIDATION_ERROR`; `create_hero_banner`, `compose_layout`, and `beautify_readme` write atomic PNGs + `.shotspec.json` sidecars + GitHub `<picture>` Markdown; path traversal and `https://` inputs return `isError: true` with `PATH_CONTAINMENT_ERROR` / `EXTERNAL_RESOURCE_BLOCKED` and zero files written; `stdout` contains strictly valid JSON-RPC frames with zero stray logs.
-- [ ] Create `architecture/mcp.md` SOP
-- [ ] Write failing `tests/mcp.test.ts` and verify RED
-- [ ] Implement 4 code files and verify GREEN + `pnpm run check`
-- [ ] Pass Guard the Bar + fresh read-only adversarial review (blind pass on MCP tool/security boundary)
-- [ ] Flush `task_plan.md`, `progress.md`, and commit Slice 7
+- [x] Create `architecture/mcp.md` SOP
+- [x] Write failing `tests/mcp.test.ts` and verify RED
+- [x] Implement 4 code files and verify GREEN + `pnpm run check`
+- [x] Pass Guard the Bar + fresh read-only adversarial review (blind pass on MCP tool/security boundary)
+- [x] Flush `task_plan.md`, `progress.md`, and commit Slice 7
 
 #### Slice 8 — CLI Render & Hero Commands (`shotgraft render` & `shotgraft hero`) _(3 code files)_
 
