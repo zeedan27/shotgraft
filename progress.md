@@ -177,3 +177,16 @@ Verified installed locally in `C:\Users\Zeedan\.gemini\config\skills` and `C:\Us
 - **Live Compiled Stdio Smoke (`node dist/cli.js mcp` via `StdioClientTransport`):** `5` tools (`frame_screenshot`, `create_hero_banner`, `compose_layout`, `beautify_readme`, `list_presets`), `1,826` estimated tokens (`< 3,000`), zero `anyOf`, `readOnlyHint: true` on `list_presets`, clean JSON-RPC `stdout`.
 - **Canonical Check (`pnpm run check`):** `biome check .` (`54` files, `0` errors), `tsc --noEmit` (`0` errors), `vitest run` (`60/60` passed across `7` files), `tsup` ESM + DTS build (`dist/cli.js`, `dist/index.js`).
 - **Adversarial & Blind MCP Boundary Review:** `NO CRITICAL/HIGH FINDINGS`; resolved MEDIUM (`withFileTypes: true` + `entry.isFile()` in `beautify_readme` so subdirectories/symlinks in `inputDir` are skipped) and LOW (added `writeSidecar: false`, `ansiText: ""`, and non-file directory test coverage).
+
+---
+
+## Cycle 1 — Phase 3, Slice 8: CLI Render & Hero Commands (2026-12-16)
+
+### Implemented & Verified
+
+- **SOP:** [architecture/cli.md](file:///d:/Projects/shotgraft/architecture/cli.md)
+- **Code (3 files):** `src/cli/render-command.ts`, `src/cli/hero-command.ts`, `src/cli.ts` (`shotgraft render` & `shotgraft hero`)
+- **Tests:** `tests/cli-render.test.ts` (`5/5` passing; `65/65` total suite passing; TDD RED verified before implementation).
+- **Compiled CLI Help Smoke (`node dist/cli.js render --help` & `hero --help`):** Exit `0` with all documented options.
+- **Canonical Check (`pnpm run check`):** `biome check .` (`58` files, `0` errors), `tsc --noEmit` (`0` errors), `vitest run` (`65/65` passed across `8` files), `tsup` ESM + DTS build (`dist/cli.js`, `dist/index.js`).
+- **Adversarial Review:** `NO CRITICAL/HIGH FINDINGS`; resolved MEDIUM (`parsePadding` `/^\d+$/` check rejecting `""`/`"   "`, and rejecting `--dark-light` during `.shotspec.json` sidecar replay with `VALIDATION_ERROR`).

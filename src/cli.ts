@@ -4,6 +4,14 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { Command, CommanderError } from "commander";
 import {
+	executeHeroCommand,
+	type HeroCommandOptions,
+} from "./cli/hero-command.js";
+import {
+	executeRenderCommand,
+	type RenderCommandOptions,
+} from "./cli/render-command.js";
+import {
 	errorEnvelope,
 	logStderr,
 	okEnvelope,
@@ -34,6 +42,7 @@ export function createCli(
 	io: CliIo = DEFAULT_IO,
 	setExitCode: (code: number) => void = () => {},
 	jsonRequested = false,
+	workspaceRoot: string = process.cwd(),
 ): Command {
 	const program = new Command();
 	program
@@ -50,6 +59,77 @@ export function createCli(
 					io.stderr(str);
 				}
 			},
+		});
+
+	program
+		.command("render")
+		.description(
+			"Render one to four screenshots or replay a .shotspec.json sidecar",
+		)
+		.argument(
+			"<inputOrSpec...>",
+			"Workspace-relative input PNG/JPEG/WebP path(s) or .shotspec.json sidecar",
+		)
+		.option("--out <path>", "Workspace-relative output PNG file path")
+		.option("--frame <style>", "Device or window frame preset")
+		.option("--bg <preset>", "Background gradient or texture preset")
+		.option("--canvas <preset>", "Target canvas preset")
+		.option("--perspective <preset>", "Optional 3D perspective preset")
+		.option("--layout <kind>", "Multi-screenshot layout preset")
+		.option("--theme <theme>", "Surface color theme (dark or light)")
+		.option("--padding <px>", "Outer canvas padding in pixels (0..320)")
+		.option("--title <text>", "Window, tab, or header title")
+		.option("--url <text>", "Display-only URL shown in browser frames")
+		.option(
+			"--dark-light",
+			"Generate matched dark and light PNGs plus GitHub <picture> Markdown",
+		)
+		.option("--sidecar", "Write a matching .shotspec.json sidecar")
+		.option("--json", "Emit machine-readable JSON envelope")
+		.action(async (inputs: string[], opts: RenderCommandOptions) => {
+			const result = await executeRenderCommand(inputs, opts, workspaceRoot);
+			if (opts.json) {
+				io.stdout(`${JSON.stringify(okEnvelope(result))}\n`);
+			} else {
+				const summary = result.darkPath
+					? `${result.darkPath} + ${result.lightPath}`
+					: result.outputPath;
+				io.stdout(
+					`Rendered ${summary} (${result.width}x${result.height}, ${result.durationMs} ms)\n`,
+				);
+				if (result.pictureMarkdown) {
+					io.stdout(`${result.pictureMarkdown}\n`);
+				}
+			}
+			setExitCode(0);
+		});
+
+	program
+		.command("hero")
+		.description("Generate a wide GitHub README hero banner PNG")
+		.requiredOption("--title <text>", "Primary hero headline")
+		.option("--subtitle <text>", "Optional supporting tagline")
+		.option("--badge <text>", "Optional pill badge above the headline")
+		.option("--icon <path>", "Workspace-relative SVG or PNG icon path")
+		.option("--out <path>", "Workspace-relative output PNG file path")
+		.option("--bg <preset>", "Background gradient or texture preset")
+		.option(
+			"--canvas <preset>",
+			"Canvas preset (readme-hero, og-card, or social-x)",
+		)
+		.option("--theme <theme>", "Surface color theme (dark or light)")
+		.option("--sidecar", "Write a matching .shotspec.json sidecar")
+		.option("--json", "Emit machine-readable JSON envelope")
+		.action(async (opts: HeroCommandOptions) => {
+			const result = await executeHeroCommand(opts, workspaceRoot);
+			if (opts.json) {
+				io.stdout(`${JSON.stringify(okEnvelope(result))}\n`);
+			} else {
+				io.stdout(
+					`Rendered ${result.outputPath} (${result.width}x${result.height}, ${result.durationMs} ms)\n`,
+				);
+			}
+			setExitCode(0);
 		});
 
 	program
@@ -102,6 +182,7 @@ export function createCli(
 export async function runCli(
 	argv: readonly string[],
 	io: CliIo = DEFAULT_IO,
+	workspaceRoot: string = process.cwd(),
 ): Promise<number> {
 	let exitCode = 0;
 	const jsonRequested = argv.includes("--json");
@@ -111,6 +192,7 @@ export async function runCli(
 			exitCode = code;
 		},
 		jsonRequested,
+		workspaceRoot,
 	);
 
 	try {

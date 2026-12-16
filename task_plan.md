@@ -173,11 +173,11 @@
 - **Consumes:** `src/contracts/*`, `src/security/*`, `src/renderer/*`, `commander`
 - **Produces:** `shotgraft render <inputOrSpec...> [--out] [--frame] [--bg] [--canvas] [--perspective] [--theme] [--padding] [--title] [--url] [--dark-light] [--sidecar] [--json]` and `shotgraft hero --title [--subtitle] [--badge] [--icon] [--out] [--bg] [--canvas] [--theme] [--sidecar] [--json]`.
 - **Key test cases (literal expectations):** Single-image render + `--sidecar` + deterministic sidecar `.shotspec.json` replay; multi-image `composeMockup`; `--dark-light` writes `-dark.png`, `-light.png`, `.shotspec.json`, and returns `<picture>` Markdown in `--json`; `hero` with sanitized SVG `--icon`; exact exit codes (`0` success, `1` `FILE_NOT_FOUND`/`RENDER_ERROR`, `2` `VALIDATION_ERROR`, `3` `PATH_CONTAINMENT_ERROR`/`EXTERNAL_RESOURCE_BLOCKED`/`PIXEL_LIMIT_EXCEEDED`) and structured `CliJsonEnvelope` on `--json`.
-- [ ] Create `architecture/cli.md` SOP
-- [ ] Write failing `tests/cli-render.test.ts` and verify RED
-- [ ] Implement 3 code files and verify GREEN + `pnpm run check`
-- [ ] Pass Guard the Bar + fresh read-only adversarial review
-- [ ] Flush `task_plan.md`, `progress.md`, and commit Slice 8
+- [x] Create `architecture/cli.md` SOP
+- [x] Write failing `tests/cli-render.test.ts` and verify RED
+- [x] Implement 3 code files and verify GREEN + `pnpm run check`
+- [x] Pass Guard the Bar + fresh read-only adversarial review
+- [x] Flush `task_plan.md`, `progress.md`, and commit Slice 8
 
 #### Slice 9 — Safe 8-Client MCP Installer (`shotgraft install`) _(4 code files)_
 
