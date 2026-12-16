@@ -14,7 +14,7 @@
 
 ## 2. Headless Pipeline (`src/renderer/pipeline.ts`)
 
-- **Schema & Dimension Guard:** Parses `shotSpec` via `ShotSpecSchema.safeParse`, resolves `(baseWidth, baseHeight)` from `CANVAS_DIMENSIONS` or `custom`, and verifies `baseWidth * pixelRatio <= 4096` and `baseHeight * pixelRatio <= 4096`.
+- **Schema & Dimension Guard:** Parses `shotSpec` via `ShotSpecSchema.safeParse` (mapping `> 4096` canvas dimension/pixelRatio violations to `PIXEL_LIMIT_EXCEEDED` via `getShotSpecErrorCode()`), resolves `(baseWidth, baseHeight)` from `CANVAS_DIMENSIONS` or `custom`, and verifies `baseWidth * pixelRatio <= 4096` and `baseHeight * pixelRatio <= 4096`.
 - **Input Normalization:** Validates raster buffers against `MAX_INPUT_FILE_BYTES` (`25 MB`) and `MAX_INPUT_PIXELS` (`64 MP`), downscaling oversized inputs inside `(outWidth, outHeight)` (`withoutEnlargement: true`) to base64 `data:image/png;base64,...`. Maps pixel-limit errors to `PIXEL_LIMIT_EXCEEDED` and corrupt/unsupported images to `UNSUPPORTED_FORMAT`.
 - **Icon Purity Seam:** Accepts optional `RenderOptions` (`iconSvg`, `iconBuffer`), sanitizing `iconSvg` via `sanitizeSvgContent` before base64 encoding.
 - **OKLCH & Satori:** Extracts 3 deterministic `#RRGGBB` stops via `extractOklchPalette` when `background.preset === "auto-mesh"` and `paletteStops` is omitted. Invokes `renderTypographyOverlay` strictly when `spec.typography` has `badge`/`title`/`subtitle` or `iconDataUri` is present.
@@ -26,6 +26,6 @@
 
 ## 3. README Helpers (`src/renderer/readme-assets.ts`)
 
-- `renderDarkLightPair`: Renders matched `theme: "dark"` and `theme: "light"` assets and generates GitHub `<picture>` Markdown (`prefers-color-scheme: dark` and `light`) with XML-escaped attributes.
+- `renderDarkLightPair`: Renders matched `theme: "dark"` and `theme: "light"` assets (pairing `macos-dark` / `macos-light` when `frame.style` is omitted or one of `macos-dark`/`macos-light`) and generates GitHub `<picture>` Markdown (`prefers-color-scheme: dark` and `light`) with XML-escaped attributes.
 - `generatePictureMarkdown`: Pure helper returning `<picture>` Markdown with `prefers-color-scheme: dark` and `light` `<source>` elements.
 - `canonicalizeShotSpecJson`: Recursively sorts object keys lexicographically and formats with 2-space indent + trailing newline for byte-identical `.shotspec.json` sidecars.

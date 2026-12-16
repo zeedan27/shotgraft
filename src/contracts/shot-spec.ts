@@ -264,6 +264,30 @@ export const ShotSpecSchema = z.object({
 export type ShotSpec = z.infer<typeof ShotSpecSchema>;
 export type ShotSpecInput = z.input<typeof ShotSpecSchema>;
 
+export interface ShotSpecIssueLike {
+	code?: string;
+	path?: readonly PropertyKey[];
+	message?: string;
+	maximum?: unknown;
+}
+
+export function getShotSpecErrorCode(
+	issues: readonly ShotSpecIssueLike[],
+): "PIXEL_LIMIT_EXCEEDED" | "VALIDATION_ERROR" {
+	for (const issue of issues) {
+		if (issue.path?.[0] !== "canvas") continue;
+		if (
+			issue.message?.includes(`must not exceed ${MAX_OUTPUT_DIMENSION}px`) ||
+			(issue.code === "too_big" &&
+				issue.maximum === MAX_OUTPUT_DIMENSION &&
+				(issue.path?.[1] === "width" || issue.path?.[1] === "height"))
+		) {
+			return "PIXEL_LIMIT_EXCEEDED";
+		}
+	}
+	return "VALIDATION_ERROR";
+}
+
 export const PRESET_CATEGORIES = [
 	"all",
 	"canvas",

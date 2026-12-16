@@ -214,6 +214,9 @@ describe("Core Headless Rendering Pipeline", () => {
 
 		expect(pair.dark.resolvedSpec.theme).toBe("dark");
 		expect(pair.light.resolvedSpec.theme).toBe("light");
+		expect(pair.dark.resolvedSpec.frame.style).toBe("macos-dark");
+		expect(pair.light.resolvedSpec.frame.style).toBe("macos-light");
+		expect(pair.dark.pngBuffer.equals(pair.light.pngBuffer)).toBe(false);
 		expect(pair.pictureMarkdown).toContain("<picture>");
 		expect(pair.pictureMarkdown).toContain(
 			'media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png"',
@@ -331,5 +334,28 @@ describe("Core Headless Rendering Pipeline", () => {
 		// Pixel inside the rounded bottom edge (64 + 28, 835 - 2) is red screenshot content
 		const insideIdx = ((macInfo.height - 67) * macInfo.width + 92) * 4;
 		expect(macData[insideIdx]).toBeGreaterThanOrEqual(245);
+	});
+
+	it("classifies > 4096x4096 canvas schema violations as PIXEL_LIMIT_EXCEEDED (exit 3)", async () => {
+		const inputPng = await makeSyntheticPng(160, 100);
+		await expectAsyncErrorCode(
+			() =>
+				renderMockup(inputPng, {
+					canvas: {
+						preset: "custom",
+						width: 2400,
+						height: 1200,
+						pixelRatio: 2,
+					},
+				}),
+			"PIXEL_LIMIT_EXCEEDED",
+		);
+		await expectAsyncErrorCode(
+			() =>
+				renderMockup(inputPng, {
+					canvas: { preset: "custom", width: 5000, height: 1000 },
+				}),
+			"PIXEL_LIMIT_EXCEEDED",
+		);
 	});
 });

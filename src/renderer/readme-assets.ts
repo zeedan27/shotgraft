@@ -65,13 +65,25 @@ export async function renderDarkLightPair(
 		iconBuffer: pairOptions.iconBuffer,
 	};
 
+	const requestedStyle = shotSpec?.frame?.style;
+	const shouldPairMacosFrame =
+		requestedStyle === undefined ||
+		requestedStyle === "macos-dark" ||
+		requestedStyle === "macos-light";
+
 	const darkSpec: Partial<ShotSpecInput> = {
 		...shotSpec,
 		theme: "dark",
+		...(shouldPairMacosFrame
+			? { frame: { ...shotSpec?.frame, style: "macos-dark" } }
+			: {}),
 	};
 	const lightSpec: Partial<ShotSpecInput> = {
 		...shotSpec,
 		theme: "light",
+		...(shouldPairMacosFrame
+			? { frame: { ...shotSpec?.frame, style: "macos-light" } }
+			: {}),
 	};
 
 	const [dark, light] = await Promise.all([

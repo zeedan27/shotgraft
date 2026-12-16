@@ -230,7 +230,6 @@ Verified installed locally in `C:\Users\Zeedan\.gemini\config\skills` and `C:\Us
 4. **`HIGH` (`partial`/`contradicts` `architecture/schemas.md` §5.4 line 271 & `pnpm run check` build/test race):** `src/mcp/handlers.ts`, `src/cli/render-command.ts`, and `src/cli/hero-command.ts` resolve `outputPath` after reading inputs and rendering (queued as **Convergence Slice C3**); `package.json` `check` runs `test` before `build`, causing `e2e-integration.test.ts` to rebuild `dist/` concurrently with `renderer.test.ts` (queued in **Convergence Slice C1**).
 5. **`LOW` (Parked as `Backlog B-005` in `findings.md`):** Split `ShotgraftError` from `node:os` helper in `src/contracts/envelopes.ts` for zero-Node browser bundling when Cycle 2 Studio (`B-001`) begins.
 
-
 ---
 
 ## Cycle 1 — Phase 3, Convergence Slice C1: 2D Bezel Layering & SDF Corner Masking (2026-12-16)
@@ -242,3 +241,15 @@ Verified installed locally in `C:\Users\Zeedan\.gemini\config\skills` and `C:\Us
 - **Tests (`tests/renderer.test.ts`):** Added pixel-level verification across all 13 `FrameStyle` values (`#FF0000` interior unobscured, `split-diff` center divider on top, `phone-pro` Dynamic Island sensor cutout on top, and asymmetric `macos-dark` `bottomCornerRadius: 24` corner-pixel masking). TDD RED verified before implementation.
 - **Canonical Check (`pnpm run check`):** `biome check .` (`66` files, `0` errors), `tsc --noEmit` (`0` errors), `tsup` ESM + DTS build clean, `vitest run` (`10/10` files, `80/80` passed in `7.85s`, including warm `1920×1080` 2D `<= 200 ms` and 3D `<= 500 ms`).
 - **Adversarial Review (2 rounds):** Resolved Round 1 Spec finding (`Math.max(1, height - headerH)` clamp in `bezels-desktop.ts` and `bezels-terminal-mobile.ts` preventing content overflow on compact slots) and Standards finding (asymmetric `bottomCornerRadius` corner-pixel assertions in `tests/renderer.test.ts`); Round 2 interdiff returned zero surviving findings.
+
+---
+
+## Cycle 1 — Phase 3, Convergence Slice C2: Dark/Light Frame Pairing & `PIXEL_LIMIT_EXCEEDED` Exit-3 Alignment (2026-12-16)
+
+### Implemented & Verified
+
+- **SOPs:** [architecture/contracts.md](file:///d:/Projects/shotgraft/architecture/contracts.md), [architecture/renderer.md](file:///d:/Projects/shotgraft/architecture/renderer.md)
+- **Code (4 files + `vitest.config.ts`):** `src/contracts/shot-spec.ts` (`getShotSpecErrorCode()`), `src/renderer/pipeline.ts` (`parseShotSpec()`), `src/security/atomic-fs.ts` (`readShotSpecSidecar()`), `src/renderer/readme-assets.ts` (`renderDarkLightPair()` pairing `macos-dark` / `macos-light`), `vitest.config.ts` (`fileParallelism: false` eliminating cross-file CPU contention).
+- **Tests (`tests/renderer.test.ts`, `tests/security.test.ts`):** Verified `renderDarkLightPair()` emits distinct dark/light PNGs (`macos-dark` vs. `macos-light`) and `> 4096×4096` canvas schema violations throw `PIXEL_LIMIT_EXCEEDED` (exit `3`) in both `renderMockup()` and `readShotSpecSidecar()`. TDD RED verified before implementation.
+- **Canonical Check (`pnpm run check`):** `biome check .` (`66` files, `0` errors), `tsc --noEmit` (`0` errors), `tsup` ESM + DTS build clean, `vitest run` (`10/10` files, `81/81` passed in `17.80s`).
+- **Adversarial Review:** Fresh read-only reviewer (`b7ba4d49`) returned zero surviving Spec or Standards findings.

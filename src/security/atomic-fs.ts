@@ -2,7 +2,11 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { ShotgraftError } from "../contracts/envelopes.js";
-import { type ShotSpec, ShotSpecSchema } from "../contracts/shot-spec.js";
+import {
+	getShotSpecErrorCode,
+	type ShotSpec,
+	ShotSpecSchema,
+} from "../contracts/shot-spec.js";
 import {
 	assertFileSizeWithinLimit,
 	MAX_INPUT_FILE_BYTES,
@@ -124,7 +128,7 @@ export function readShotSpecSidecar(
 	const result = ShotSpecSchema.safeParse(parsedJson);
 	if (!result.success) {
 		throw new ShotgraftError(
-			"VALIDATION_ERROR",
+			getShotSpecErrorCode(result.error.issues),
 			`Invalid ShotSpec sidecar "${relPath}": ${result.error.issues[0]?.message ?? "schema mismatch"}`,
 			{ path: relPath, issues: result.error.issues },
 		);

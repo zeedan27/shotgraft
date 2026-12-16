@@ -2,6 +2,7 @@ import sharp, { type OverlayOptions } from "sharp";
 import { ShotgraftError } from "../contracts/envelopes.js";
 import {
 	CANVAS_DIMENSIONS,
+	getShotSpecErrorCode,
 	MAX_OUTPUT_DIMENSION,
 	type ShotSpec,
 	type ShotSpecInput,
@@ -104,7 +105,7 @@ function parseShotSpec(raw?: Partial<ShotSpecInput>): ShotSpec {
 	const parsed = ShotSpecSchema.safeParse(raw ?? {});
 	if (!parsed.success) {
 		throw new ShotgraftError(
-			"VALIDATION_ERROR",
+			getShotSpecErrorCode(parsed.error.issues),
 			parsed.error.issues
 				.map((i) => `${i.path.join(".")}: ${i.message}`)
 				.join("; "),

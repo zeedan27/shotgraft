@@ -284,5 +284,18 @@ describe("atomic-fs", () => {
 			() => readShotSpecSidecar(workspace, "corrupt.shotspec.json"),
 			"VALIDATION_ERROR",
 		);
+
+		const hugeCanvasSidecar = path.join(workspace, "huge-canvas.shotspec.json");
+		fs.writeFileSync(
+			hugeCanvasSidecar,
+			JSON.stringify({
+				schemaVersion: "1.0",
+				canvas: { preset: "custom", width: 2400, height: 1200, pixelRatio: 2 },
+			}),
+		);
+		expectErrorCode(
+			() => readShotSpecSidecar(workspace, "huge-canvas.shotspec.json"),
+			"PIXEL_LIMIT_EXCEEDED",
+		);
 	});
 });

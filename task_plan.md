@@ -225,11 +225,11 @@
 - **Target code files:** `src/contracts/shot-spec.ts`, `src/renderer/pipeline.ts`, `src/security/atomic-fs.ts`, `src/renderer/readme-assets.ts`
 - **Tests:** `tests/renderer.test.ts`, `tests/security.test.ts`
 - **Fix:** Export `getShotSpecErrorCode()` to map `> 4096×4096` canvas schema violations to `PIXEL_LIMIT_EXCEEDED` (exit `3`) in `parseShotSpec()` and `readShotSpecSidecar()`; pair `macos-dark` / `macos-light` in `renderDarkLightPair()` when `frame.style` is omitted or one of `macos-dark`/`macos-light`.
-- [ ] Update `architecture/contracts.md` and `architecture/renderer.md`
-- [ ] Write failing tests in `tests/renderer.test.ts` and `tests/security.test.ts` and verify RED
-- [ ] Implement 4 code files and verify GREEN + `pnpm run check`
-- [ ] Pass Guard the Bar + fresh read-only adversarial review
-- [ ] Flush `task_plan.md`, `progress.md`, and commit Slice C2
+- [x] Update `architecture/contracts.md` and `architecture/renderer.md`
+- [x] Write failing tests in `tests/renderer.test.ts` and `tests/security.test.ts` and verify RED
+- [x] Implement 4 code files and verify GREEN + `pnpm run check`
+- [x] Pass Guard the Bar + fresh read-only adversarial review
+- [x] Flush `task_plan.md`, `progress.md`, and commit Slice C2
 
 #### Convergence Slice C3 (`HIGH` `partial`/`contradicts` — `architecture/schemas.md` §5.4 line 271) — Pre-Read `outputPath` Containment & Final Convergence Verification _(3 code files)_
 

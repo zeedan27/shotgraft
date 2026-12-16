@@ -11,7 +11,7 @@
 3. **Canvas Bounds:**
    - Preset dimensions: `readme-hero` (`1600×500`), `readme-preview` (`1600×900`), `og-card` (`1200×630`), `bento-2x2` (`1600×1000`), `social-x` (`1600×900`).
    - `canvas.preset === "custom"` requires explicit integer `width` (`320..4096`) and `height` (`200..4096`).
-   - Resolved `(width * pixelRatio <= 4096) && (height * pixelRatio <= 4096)` for all presets and custom sizes.
+   - Resolved `(width * pixelRatio <= 4096) && (height * pixelRatio <= 4096)` for all presets and custom sizes; `getShotSpecErrorCode()` classifies `> 4096` canvas schema issues as `PIXEL_LIMIT_EXCEEDED` (exit `3`) rather than `VALIDATION_ERROR`.
 4. **Perspective Quad:** `perspective.quad` (4 points in `[0, 1] × [0, 1]`) MUST be strictly convex with all 4 consecutive edge cross-products sharing the same non-zero sign (`|cross| > 1e-6`), rejecting self-intersecting bowties, concave darts, and collinear/degenerate quads.
 5. **Sidecar Inputs:** `inputs` (when present) has `1..4` items; `kind: "image"` requires non-empty `path`, and `kind: "ansi-text"` requires `text` (`<= 32,768` chars).
 
