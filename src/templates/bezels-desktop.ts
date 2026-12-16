@@ -46,7 +46,7 @@ function renderContentImage(
 	const fallbackFill = theme === "dark" ? "#0b1120" : "#f8fafc";
 	const bgRect = `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="${fallbackFill}" clip-path="url(#${clipId})"/>`;
 	if (!dataUri) return bgRect;
-	return `${bgRect}<image href="${escapeXml(dataUri)}" x="${bx}" y="${by}" width="${bw}" height="${bh}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>`;
+	return `${bgRect}<image href="${escapeXml(dataUri)}" x="${bx}" y="${by}" width="${bw}" height="${bh}" preserveAspectRatio="xMidYMid meet" clip-path="url(#${clipId})"/>`;
 }
 
 export function renderDesktopBezel(
@@ -160,14 +160,18 @@ export function renderDesktopBezel(
 
 	let headerDetail = "";
 	if (style === "browser-arc" || style === "browser-chrome") {
-		const pillW = Math.min(420, Math.max(140, Math.round(width * 0.44)));
-		const pillX = x + Math.round((width - pillW) / 2);
+		const maxPillW = Math.max(40, width - 148);
+		const pillW = Math.min(
+			maxPillW,
+			Math.min(420, Math.max(140, Math.round(width * 0.44))),
+		);
+		const pillX = width < 240 ? x + 76 : x + Math.round((width - pillW) / 2);
 		const pillY = y + 9;
 		const pillFill = isLight ? "rgba(15,23,42,0.06)" : "rgba(255,255,255,0.08)";
 		const urlText = escapeXml(frame.url ?? frame.title ?? "localhost:3000");
 		headerDetail =
 			`<rect x="${pillX}" y="${pillY}" width="${pillW}" height="26" rx="8" fill="${pillFill}"/>` +
-			`<text x="${x + width / 2}" y="${y + 26}" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="${titleColor}">${urlText}</text>`;
+			`<text x="${pillX + pillW / 2}" y="${y + 26}" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="${titleColor}">${urlText}</text>`;
 	} else if (style === "split-diff") {
 		const leftLabel = escapeXml(frame.splitLabels?.left ?? "Before");
 		const rightLabel = escapeXml(frame.splitLabels?.right ?? "After");
@@ -186,7 +190,7 @@ export function renderDesktopBezel(
 	const content = renderContentImage(safeUri, clipId, cx, cy, cw, ch, theme);
 	const splitLine =
 		style === "split-diff"
-			? `<line x1="${x + width / 2}" y1="${cy}" x2="${x + width / 2}" y2="${y + height}" stroke="${borderStroke}" stroke-width="1.5"/>`
+			? `<line x1="${x + width / 2}" y1="${cy}" x2="${x + width / 2}" y2="${y + height}" stroke="rgba(15,23,42,0.55)" stroke-width="3"/><line x1="${x + width / 2}" y1="${cy}" x2="${x + width / 2}" y2="${y + height}" stroke="rgba(255,255,255,0.45)" stroke-width="1"/>`
 			: "";
 	const ring = frame.borderRing
 		? `<rect x="${x + 0.5}" y="${y + 0.5}" width="${Math.max(1, width - 1)}" height="${Math.max(1, height - 1)}" rx="${r}" fill="none" stroke="${borderStroke}" stroke-width="1"/>`

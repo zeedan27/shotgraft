@@ -5,6 +5,17 @@
 	"type": "module",
 	"license": "MIT",
 	"description": "Deterministic local mockup rendering engine, programmatic library, MCP server, CLI, and Agent Skill built around ShotSpec v1.0.",
+	"keywords": [
+		"mockup",
+		"screenshot",
+		"mcp",
+		"cli",
+		"svg",
+		"sharp",
+		"readme",
+		"shotspec",
+		"agent-skill"
+	],
 	"engines": {
 		"node": ">=22.13.0"
 	},

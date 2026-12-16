@@ -460,6 +460,63 @@ function renderFastShadowRects(
 		.join("");
 }
 
+function getFrameChromeOverhead(style: ShotSpec["frame"]["style"]): {
+	chromeW: number;
+	chromeH: number;
+} {
+	switch (style) {
+		case "none":
+			return { chromeW: 0, chromeH: 0 };
+		case "glass":
+			return { chromeW: 24, chromeH: 24 };
+		case "browser-arc":
+		case "browser-chrome":
+			return { chromeW: 0, chromeH: 44 };
+		case "phone-pro":
+		case "android-pixel":
+			return { chromeW: 28, chromeH: 28 };
+		case "tablet":
+			return { chromeW: 36, chromeH: 36 };
+		default:
+			return { chromeW: 0, chromeH: 38 };
+	}
+}
+
+function getBezelOuterRadius(
+	style: ShotSpec["frame"]["style"],
+	cornerRadius: number,
+): number {
+	if (style === "phone-pro") return 38;
+	if (style === "android-pixel") return 30;
+	if (style === "tablet") return 26;
+	if (style === "terminal-ghostty" || style === "terminal-macos") {
+		return Math.max(0, Math.min(cornerRadius, 24));
+	}
+	return cornerRadius;
+}
+
+function fitSlotRectToImage(
+	rect: SlotRect,
+	slotWidth: number,
+	slotHeight: number,
+	chromeW: number,
+	chromeH: number,
+): SlotRect {
+	const availW = Math.max(20, rect.width - chromeW);
+	const availH = Math.max(20, rect.height - chromeH);
+	const scale = Math.min(availW / slotWidth, availH / slotHeight);
+	const fittedContentW = Math.max(20, Math.round(slotWidth * scale));
+	const fittedContentH = Math.max(20, Math.round(slotHeight * scale));
+	const fittedW = Math.min(rect.width, fittedContentW + chromeW);
+	const fittedH = Math.min(rect.height, fittedContentH + chromeH);
+	return {
+		x: rect.x + Math.round((rect.width - fittedW) / 2),
+		y: rect.y + Math.round((rect.height - fittedH) / 2),
+		width: fittedW,
+		height: fittedH,
+	};
+}
+
 export function buildSceneSvgWithMeta(
 	sceneInput: ResolvedSceneInput,
 	options: SceneRenderMetaOptions = {},
@@ -513,27 +570,55 @@ export function buildSceneSvgWithMeta(
 
 		const captionReserve = slot.caption ? 28 : 0;
 		const slotHeight = Math.max(60, rect.height - captionReserve);
+		const isAnsiOnlySlot =
+			slot.ansiText !== undefined && slot.imageDataUri === undefined;
+		const effectiveStyle: ShotSpec["frame"]["style"] =
+			isAnsiOnlySlot &&
+			spec.frame.style !== "terminal-ghostty" &&
+			spec.frame.style !== "terminal-macos"
+				? "terminal-ghostty"
+				: spec.frame.style;
+		const { chromeW, chromeH } = getFrameChromeOverhead(effectiveStyle);
+		const fittedRect =
+			slot.imageDataUri !== undefined &&
+			slot.width !== undefined &&
+			slot.height !== undefined &&
+			slot.width > 0 &&
+			slot.height > 0
+				? fitSlotRectToImage(
+						{ ...rect, height: slotHeight },
+						slot.width,
+						slot.height,
+						chromeW,
+						chromeH,
+					)
+				: { ...rect, height: slotHeight };
+		const outerRadius = getBezelOuterRadius(
+			effectiveStyle,
+			spec.frame.cornerRadius,
+		);
+
 		if (options.fastRasterShadow && layerMode !== "overlay") {
 			layers.push(
 				renderFastShadowRects(
 					spec.shadow,
-					rect.x,
-					rect.y,
-					rect.width,
-					slotHeight,
-					spec.frame.cornerRadius,
+					fittedRect.x,
+					fittedRect.y,
+					fittedRect.width,
+					fittedRect.height,
+					outerRadius,
 				),
 			);
 		}
 
 		const bezel = renderBezel({
 			id: sanitizeSvgId(slot.id),
-			frame: spec.frame,
+			frame: { ...spec.frame, style: effectiveStyle },
 			theme: spec.theme,
-			x: rect.x,
-			y: rect.y,
-			width: rect.width,
-			height: slotHeight,
+			x: fittedRect.x,
+			y: fittedRect.y,
+			width: fittedRect.width,
+			height: fittedRect.height,
 			contentDataUri: layerMode === "full" ? slot.imageDataUri : undefined,
 			ansiText: slot.ansiText,
 			shadowFilterAttr: shadow.filterAttr,
@@ -547,9 +632,7 @@ export function buildSceneSvgWithMeta(
 			if (bezel.defs) defs.push(bezel.defs);
 			if (bezel.backBody) layers.push(bezel.backBody);
 			if (slot.caption) {
-				layers.push(
-					renderSlotCaption(slot, { ...rect, height: slotHeight }, spec.theme),
-				);
+				layers.push(renderSlotCaption(slot, fittedRect, spec.theme));
 			}
 		} else if (layerMode === "overlay") {
 			if (bezel.frontBody) {
@@ -559,9 +642,7 @@ export function buildSceneSvgWithMeta(
 			if (bezel.defs) defs.push(bezel.defs);
 			layers.push(bezel.body);
 			if (slot.caption) {
-				layers.push(
-					renderSlotCaption(slot, { ...rect, height: slotHeight }, spec.theme),
-				);
+				layers.push(renderSlotCaption(slot, fittedRect, spec.theme));
 			}
 		}
 	}

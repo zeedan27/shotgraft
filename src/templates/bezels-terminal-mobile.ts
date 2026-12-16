@@ -85,7 +85,7 @@ export function renderTerminalMobileBezel(
 			input.ansiText !== undefined
 				? renderAnsiTerminalBody(input.ansiText, clipId, cx, cy, cw, ch)
 				: safeUri
-					? `<image href="${escapeXml(safeUri)}" x="${cx}" y="${cy}" width="${cw}" height="${ch}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>`
+					? `<image href="${escapeXml(safeUri)}" x="${cx}" y="${cy}" width="${cw}" height="${ch}" preserveAspectRatio="xMidYMid meet" clip-path="url(#${clipId})"/>`
 					: "";
 
 		const ring = frame.borderRing
@@ -130,7 +130,7 @@ export function renderTerminalMobileBezel(
 		`<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" rx="${innerR}" fill="${screenFill}"/>`;
 
 	const screenImg = safeUri
-		? `<image href="${escapeXml(safeUri)}" x="${cx}" y="${cy}" width="${cw}" height="${ch}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>`
+		? `<image href="${escapeXml(safeUri)}" x="${cx}" y="${cy}" width="${cw}" height="${ch}" preserveAspectRatio="xMidYMid meet" clip-path="url(#${clipId})"/>`
 		: "";
 
 	let sensorCutout = "";

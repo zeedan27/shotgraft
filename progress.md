@@ -271,3 +271,50 @@ Verified installed locally in `C:\Users\Zeedan\.gemini\config\skills` and `C:\Us
 - **Audited:** `31` files in `src/`, `10` test files (`83` tests), `3` bundled OFL fonts + `OFL-1.1.txt` in `assets/fonts/`, and `skills/shotgraft/SKILL.md` (`94` lines) against `AGENTS.md`, `findings.md`, `architecture/schemas.md`, and `task_plan.md`.
 - **Result:** `0 CRITICAL`, `0 HIGH`, `0 MEDIUM`, `0` unmapped/unrequested items (`C1`, `C2`, `C3` all `RESOLVED`; `8/8` `WHEN → THEN` requirements and `5/5` Hard Invariants verified; `B-005` remains parked `LOW` in `findings.md`).
 - **Checkpoint Status:** Stopped at **Phase 3 Checkpoint** awaiting user sign-off before Phase 4.
+
+---
+
+## Cycle 1 — Phase 4, Audit 4A: Real Visual Finish Gate (2026-12-16)
+
+### Gallery & Captures Inspected (`.tmp/phase4-audit/`)
+
+- Generated `33` PNG renders + `3` contact sheets via compiled `dist/index.js` and `dist/cli.js` (`13` `FrameStyle` bezels, `dark-light` CLI pair, `7` backgrounds, `4` shadows, `3` 3D perspectives, `6` multi-slot/hero layouts) and visually inspected them via multimodal `read_file`.
+- **Passing:** Satori `hero-banner` (`1600×500`) and `og-card` (`1200×630`) typography/badge/icon alignment; `dark-light` `macos-dark`/`macos-light` contrast; all `7` backgrounds and `128×128` tiled grain (zero visible tile seams); all `4` shadows (`none`–`dramatic`) on `archival-paper`; `cascade` 3-layer overlap; SVG portability (`0` dangerous tags, `0` `numOctaves > 9`, `0` external URLs excluding `xmlns="http://www.w3.org/2000/svg"`).
+
+### Visual Defects Found (Queued for Audit 4C)
+
+1. **`HIGH` — Screenshot `fit: "cover"` crops UI edges (`src/renderer/pipeline.ts`):** `sharp.resize(contentW, contentH, { fit: "cover" })` clips the top bar on `16:9` desktop frames (`macos-dark`, `browser-arc`, `vscode`, `split-diff`), crops mobile screenshots (`390×844`) inside `1600×900` `phone-pro`/`android-pixel` to a middle strip, and clips left/right UI columns in `side-by-side` and `bento-3col`.
+2. **`HIGH` — `composeMockup` renders blank slots for `ansiText` (`src/renderer/pipeline.ts` / `bento-2col.png`, `bento-3col.png`):** When `composeMockup` mixes `ansiText` slots with default `macos-dark` frame style, desktop bezels ignore `ansiText` and render empty dark panels.
+3. **`MEDIUM` — `3D` Homography downscales foreground to `512px` before warping (`src/renderer/pipeline.ts` / `perspective/*.png`):** `warpW = Math.min(outWidth, 512)` followed by 3x upscale back to `1600×900` makes dense UI text noticeably blurry in `tilt-left`, `tilt-right`, and `isometric-float`.
+4. **`LOW` (Non-blocking font coverage note) — Missing emoji glyph (`⚡`) in `mono-regular.ttf` (`Source Code Pro`):** `✓` renders cleanly, while `⚡` renders as a tofu box in `terminal-ghostty`/`terminal-macos`.
+
+---
+
+## Cycle 1 — Phase 4, Audit 4B: Outward-Facing Payload, Copy & CLI/MCP Ergonomics (2026-12-16)
+
+### Audited Surfaces
+
+- **CLI `--help` & Human Output (`node dist/cli.js`):** All `6` help screens (`--help`, `render`, `hero`, `presets`, `mcp`, `install`), `presets --category shadow`, `install --client all --dry-run`, and `render` human summary (`Rendered ... (1600x900, 195.65 ms)`) match `architecture/cli.md` and `skills/shotgraft/SKILL.md` with zero leaked stack traces or spec jargon.
+- **CLI `--json` & 5-State Envelopes:** Verified `0` (`presets --json`), `1` (`FILE_NOT_FOUND`), `2` (`VALIDATION_ERROR` on invalid `--frame` and `--server-name __proto__`), and `3` (`PATH_CONTAINMENT_ERROR`, `EXTERNAL_RESOURCE_BLOCKED`), with clean `stderr` JSON logs and zero `os.homedir()` or secret leakage.
+- **Live Compiled MCP (`node dist/cli.js mcp`):** `tools/list` returned `5` tools, `1,826` estimated tokens (`< 3,000`), `hasAnyOf: false`, `readOnlyHint: true` on `list_presets`, `badProps: []`, `hasProseEnumInToolDesc: false`. `beautify_readme` returned valid GitHub `<picture>` Markdown and `frame_screenshot` rejected `../escape.png` with `PATH_CONTAINMENT_ERROR`.
+
+### Copy & Metadata Findings (Queued for Audit 4C)
+
+1. **`LOW` — `skills/shotgraft/SKILL.md` YAML frontmatter leading blank line:** Line 2 has a blank line between `---` and `name: shotgraft`; remove it for strict YAML frontmatter parsers.
+2. **`LOW` — `package.json` publish metadata & repo `README.md`:** `package.json` lacks `keywords` (and `repository`), and no root `README.md` exists yet (can be added cleanly before npm publish or in Audit 4C / Phase 5).
+
+---
+
+## Cycle 1 — Phase 4, Audit 4C & Phase 4 Checkpoint (2026-12-16)
+
+### Remediations Implemented & Verified
+
+- **SOPs Updated:** [architecture/templates.md](file:///d:/Projects/shotgraft/architecture/templates.md), [architecture/renderer.md](file:///d:/Projects/shotgraft/architecture/renderer.md), [architecture/engine.md](file:///d:/Projects/shotgraft/architecture/engine.md) (including bounded `128×128` grain-tile cache in `getGrainTileRgba`, `MAX_GRAIN_CACHE_ENTRIES = 32`, FIFO eviction).
+- **Code (5 files) & Metadata:**
+  - `src/templates/scene-builder.ts`, `src/templates/bezels-desktop.ts`, `src/templates/bezels-terminal-mobile.ts`, `src/renderer/pipeline.ts`: Aspect-preserving bezel fitting (`fitSlotRectToImage` + zero-crop `fit: "fill"`), `ansiText` auto-terminal fallback (`terminal-ghostty`) in `composeMockup` when paired with non-terminal frames, and bounded `128×128` RGBA grain-tile caching (`sharp` `{ tile: true }`).
+  - `src/engine/homography.ts` & `src/renderer/pipeline.ts`: Optimized 2x-supersampled Lanczos-3 homography kernel (`warpW = Math.min(outWidth, 560)`, precomputed kernel weights + fast interior path).
+  - `package.json`: Added npm `keywords` metadata (`skills/shotgraft/SKILL.md` keeps Biome-enforced Markdown break formatting).
+- **Visual Finish Gate (`.tmp/phase4-audit/generate.mjs`):** `ok: true`, `bezelsGenerated: 13`, `backgroundsGenerated: 7`, `shadowsGenerated: 4`, `perspectivesGenerated: 3`, `layoutsGenerated: 6`, `cliDarkLightOk: true`, `svgAuditFailures: []`; multimodal `read_file` confirmed clean seamless grain in `backgrounds/auto-mesh.png` and crisp 3D warp edges/text in `perspective/tilt-left.png`.
+- **Adversarial Review:** Fresh read-only reviewer (`88470743-af92-42ba-bb67-e18d948d909f`) on `.tmp/review-4c.patch` returned `0` surviving Spec, Standards, or Guard-the-Bar findings.
+- **Canonical Check (`Local Checks: PASS`):** `biome check .` (`66` files, `0` errors), `tsc --noEmit` (`0` errors), `tsup` ESM + DTS build clean, `vitest run` (`10/10` files, `85/85` passed in `22.36s`, including warm `1920×1080` 2D `<= 200 ms` and 3D `<= 500 ms`).
+- **Checkpoint Status:** Stopped at **Phase 4 Checkpoint** awaiting user sign-off before Phase 5.

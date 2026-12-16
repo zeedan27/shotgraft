@@ -320,6 +320,7 @@ describe("Core Headless Rendering Pipeline", () => {
 		}
 
 		// Verify asymmetric corner masking (topCornerRadius=0, bottomCornerRadius=24) on headed frame
+		// redPng (400x300) aspect-fits inside (1472x734) -> contentW = 979, contentX = 64 + Math.round((1472 - 979) / 2) = 311
 		const roundedMac = await renderMockup(redPng, {
 			frame: { style: "macos-dark", cornerRadius: 24 },
 			background: { preset: "obsidian-matte" },
@@ -328,12 +329,50 @@ describe("Core Headless Rendering Pipeline", () => {
 			.ensureAlpha()
 			.raw()
 			.toBuffer({ resolveWithObject: true });
-		// Outer bottom-left corner pixel (64, 835) is outside the 24px rounded bottom corner
-		const cornerIdx = ((macInfo.height - 65) * macInfo.width + 64) * 4;
+		// Outer bottom-left corner pixel (311, 835) is outside the 24px rounded bottom corner
+		const cornerIdx = ((macInfo.height - 65) * macInfo.width + 311) * 4;
 		expect(macData[cornerIdx]).toBeLessThan(40);
-		// Pixel inside the rounded bottom edge (64 + 28, 835 - 2) is red screenshot content
-		const insideIdx = ((macInfo.height - 67) * macInfo.width + 92) * 4;
+		// Pixel inside the rounded bottom edge (311 + 28, 835 - 2) is red screenshot content
+		const insideIdx = ((macInfo.height - 67) * macInfo.width + 339) * 4;
 		expect(macData[insideIdx]).toBeGreaterThanOrEqual(245);
+	});
+
+	it("preserves top-bar pixels without cropping on 16:9 screenshots and renders ansiText slots inside mixed composeMockup", async () => {
+		const barSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720">
+			<rect width="1280" height="720" fill="#0000ff"/>
+			<rect width="1280" height="24" fill="#00ff00"/>
+		</svg>`;
+		const barPng = await sharp(Buffer.from(barSvg)).png().toBuffer();
+
+		for (const style of ["macos-dark", "browser-arc"] as const) {
+			const res = await renderMockup(barPng, {
+				frame: { style },
+				background: { preset: "obsidian-matte" },
+			});
+			const { data, info } = await sharp(res.pngBuffer)
+				.ensureAlpha()
+				.raw()
+				.toBuffer({ resolveWithObject: true });
+			const headerH = style === "browser-arc" ? 44 : 38;
+			const topContentY = 64 + headerH + 2;
+			const midX = Math.floor(info.width / 2);
+			const idx = (topContentY * info.width + midX) * 4;
+			expect(
+				data[idx + 1],
+				`${style} top-bar green preserved`,
+			).toBeGreaterThanOrEqual(240);
+			expect(data[idx], `${style} top-bar R low`).toBeLessThan(30);
+		}
+
+		const mixed = await composeMockup(
+			[
+				{ imageBuffer: barPng, caption: "UI" },
+				{ ansiText: "\u001b[32mREADY\u001b[0m", caption: "CLI" },
+			],
+			{ layout: { kind: "bento-grid" } },
+		);
+		expect(mixed.svgString).toContain("READY");
+		expect(mixed.svgString).toContain("<tspan");
 	});
 
 	it("classifies > 4096x4096 canvas schema violations as PIXEL_LIMIT_EXCEEDED (exit 3)", async () => {

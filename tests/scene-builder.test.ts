@@ -7,6 +7,7 @@ import {
 	getBundledFonts,
 	renderTypographyOverlay,
 } from "../src/index.js";
+import { buildSceneSvgWithMeta } from "../src/templates/scene-builder.js";
 
 const DUMMY_PNG_URI =
 	"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -366,5 +367,43 @@ describe("Browser-Portable Scene Builder (buildSceneSvg)", () => {
 		expect(box.y).toBeGreaterThanOrEqual(0);
 		expect(box.width).toBeGreaterThan(0);
 		expect(box.height).toBeGreaterThan(0);
+	});
+
+	it("aspect-fits portrait bezels when SceneSlot dimensions are provided and falls back to terminal-ghostty for ansiText slots", () => {
+		const phoneSpec = ShotSpecSchema.parse({
+			frame: { style: "phone-pro" },
+		});
+		const phoneMeta = buildSceneSvgWithMeta({
+			spec: phoneSpec,
+			width: 1600,
+			height: 900,
+			paletteStops: ["#0f172a", "#1e1b4b", "#4f46e5"],
+			slots: [
+				{
+					id: "mobile",
+					imageDataUri: DUMMY_PNG_URI,
+					width: 390,
+					height: 844,
+				},
+			],
+		});
+		const box = phoneMeta.slotBoxes[0]?.contentBox;
+		expect(box).toBeDefined();
+		expect(box?.width).toBeLessThan(420);
+		const aspectRatio = (box?.width ?? 0) / (box?.height ?? 1);
+		expect(Math.abs(aspectRatio - 390 / 844)).toBeLessThan(0.02);
+
+		const macAnsiSpec = ShotSpecSchema.parse({
+			frame: { style: "macos-dark" },
+		});
+		const ansiSvg = buildSceneSvg({
+			spec: macAnsiSpec,
+			width: 1600,
+			height: 900,
+			paletteStops: ["#0f172a", "#1e1b4b", "#4f46e5"],
+			slots: [{ id: "term", ansiText: "\u001b[32mPASS\u001b[0m" }],
+		});
+		expect(ansiSvg).toContain("PASS");
+		expect(ansiSvg).toContain("<tspan");
 	});
 });

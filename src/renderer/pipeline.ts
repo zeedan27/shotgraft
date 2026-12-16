@@ -18,6 +18,7 @@ import {
 	assertFileSizeWithinLimit,
 	sanitizeSvgContent,
 } from "../security/input-guard.js";
+import { buildGrainSvg, clampGrainOctaves } from "../templates/backgrounds.js";
 import {
 	buildSceneSvg,
 	computeTypographyBox,
@@ -57,6 +58,29 @@ export interface ComposeSlotInput {
 
 const DEFAULT_DARK_STOPS = ["#0f172a", "#1e1b4b", "#4f46e5"] as const;
 const DEFAULT_LIGHT_STOPS = ["#e2e8f0", "#cbd5e1", "#93c5fd"] as const;
+const MAX_GRAIN_CACHE_ENTRIES = 32;
+const grainTileCache = new Map<string, Buffer>();
+
+function getGrainTileRgba(grain: ShotSpec["grain"]): Buffer | undefined {
+	if (!grain.enabled || grain.opacity <= 0) return undefined;
+	const octaves = clampGrainOctaves(grain.numOctaves);
+	const key = `${grain.baseFrequency}:${octaves}:${grain.seed}:${grain.opacity}`;
+	const cached = grainTileCache.get(key);
+	if (cached) return cached;
+
+	const { defs, body } = buildGrainSvg(grain, 128, 128);
+	const tileSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">${defs ? `<defs>${defs}</defs>` : ""}${body}</svg>`;
+	const { pixels } = rasterizeSvgToRgba(tileSvg, { width: 128, height: 128 });
+
+	if (grainTileCache.size >= MAX_GRAIN_CACHE_ENTRIES) {
+		const oldestKey = grainTileCache.keys().next().value;
+		if (oldestKey !== undefined) {
+			grainTileCache.delete(oldestKey);
+		}
+	}
+	grainTileCache.set(key, pixels);
+	return pixels;
+}
 
 function applyCornerRadiusMask(
 	rgba: Buffer,
@@ -148,7 +172,7 @@ async function validateImageBuffer(
 	raw: Buffer | Uint8Array,
 	maxW: number,
 	maxH: number,
-): Promise<{ dataUri: string; buffer: Buffer }> {
+): Promise<{ dataUri: string; buffer: Buffer; width: number; height: number }> {
 	const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
 	assertFileSizeWithinLimit(buf.byteLength);
 
@@ -179,10 +203,12 @@ async function validateImageBuffer(
 			return {
 				dataUri: `data:image/${meta.format};base64,${buf.toString("base64")}`,
 				buffer: buf,
+				width: meta.width,
+				height: meta.height,
 			};
 		}
 
-		const converted = await (needsResize
+		const { data: converted, info } = await (needsResize
 			? instance.resize({
 					width: maxW,
 					height: maxH,
@@ -192,10 +218,12 @@ async function validateImageBuffer(
 			: instance
 		)
 			.png({ compressionLevel: 1 })
-			.toBuffer();
+			.toBuffer({ resolveWithObject: true });
 		return {
 			dataUri: `data:image/png;base64,${converted.toString("base64")}`,
 			buffer: converted,
+			width: info.width,
+			height: info.height,
 		};
 	} catch (err) {
 		if (err instanceof ShotgraftError) throw err;
@@ -273,6 +301,8 @@ async function executePipeline(
 				id: `slot-${i}`,
 				imageDataUri: validated.dataUri,
 				caption: slot.caption,
+				width: validated.width,
+				height: validated.height,
 			});
 		} else if (slot.ansiText !== undefined) {
 			if (slot.ansiText.length > MAX_ANSI_TEXT_LENGTH) {
@@ -333,7 +363,7 @@ async function executePipeline(
 			const targetW = Math.max(1, Math.round(meta.contentBox.width * scale));
 			const targetH = Math.max(1, Math.round(meta.contentBox.height * scale));
 			const raw = await sharp(buf, { limitInputPixels: MAX_INPUT_PIXELS })
-				.resize(targetW, targetH, { fit: "cover" })
+				.resize(targetW, targetH, { fit: "fill" })
 				.ensureAlpha()
 				.raw()
 				.toBuffer();
@@ -402,10 +432,17 @@ async function executePipeline(
 
 	if (spec.perspective.preset === "none" && !spec.perspective.quad) {
 		if (fastOverlayMeta) {
-			const { svgString: underlaySvg } = buildSceneSvgWithMeta(sceneInput, {
-				fastRasterShadow: true,
-				layerMode: "underlay",
-			});
+			const grainTile = getGrainTileRgba(spec.grain);
+			const { svgString: underlaySvg } = buildSceneSvgWithMeta(
+				{
+					...sceneInput,
+					spec: { ...spec, grain: { ...spec.grain, enabled: false } },
+				},
+				{
+					fastRasterShadow: true,
+					layerMode: "underlay",
+				},
+			);
 
 			const underlayRgba = rasterizeSvgToRgba(underlaySvg, {
 				width: baseWidth,
@@ -422,6 +459,15 @@ async function executePipeline(
 			const resolvedSlots = await Promise.all(fastOverlayMeta.slotPromises);
 
 			const composites: OverlayOptions[] = [
+				...(grainTile !== undefined
+					? [
+							{
+								input: grainTile,
+								raw: { width: 128, height: 128, channels: 4 as const },
+								tile: true,
+							},
+						]
+					: []),
 				...resolvedSlots.filter(
 					(s): s is NonNullable<typeof s> => s !== undefined,
 				),
@@ -473,8 +519,13 @@ async function executePipeline(
 			);
 		}
 
-		// Background + grain layer at full output resolution
-		const bgSpec: ShotSpec = { ...spec, typography: undefined };
+		// Background + cached grain tile at full output resolution
+		const grainTile = getGrainTileRgba(spec.grain);
+		const bgSpec: ShotSpec = {
+			...spec,
+			grain: { ...spec.grain, enabled: false },
+			typography: undefined,
+		};
 		const bgSvg = buildSceneSvg({
 			spec: bgSpec,
 			width: baseWidth,
@@ -505,7 +556,7 @@ async function executePipeline(
 			},
 			{ fastRasterShadow: true },
 		);
-		const warpW = Math.min(outWidth, 480);
+		const warpW = Math.min(outWidth, 560);
 		const fgRgba = rasterizeSvgToRgba(fgSvg, {
 			width: baseWidth,
 			height: baseHeight,
@@ -527,6 +578,15 @@ async function executePipeline(
 			.toBuffer();
 
 		const composites: OverlayOptions[] = [
+			...(grainTile !== undefined
+				? [
+						{
+							input: grainTile,
+							raw: { width: 128, height: 128, channels: 4 as const },
+							tile: true,
+						},
+					]
+				: []),
 			{
 				input: fgScaled,
 				raw: { width: outWidth, height: outHeight, channels: 4 },

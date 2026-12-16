@@ -41,6 +41,8 @@ export interface WarpHomographyResult {
 
 const LANCZOS_A = 3;
 const LUT_SIZE = 4096;
+const LUT_SCALE = LUT_SIZE / LANCZOS_A;
+const INV_255 = 1 / 255;
 
 function buildLanczosLut(): Float32Array {
 	const lut = new Float32Array(LUT_SIZE + 1);
@@ -59,13 +61,6 @@ function buildLanczosLut(): Float32Array {
 }
 
 const LANCZOS_LUT = buildLanczosLut();
-
-function lanczosWeight(distance: number): number {
-	const absD = Math.abs(distance);
-	if (absD >= LANCZOS_A) return 0;
-	const idx = Math.min(LUT_SIZE, Math.round((absD / LANCZOS_A) * LUT_SIZE));
-	return LANCZOS_LUT[idx] ?? 0;
-}
 
 /**
  * Solves 8x8 linear system A * x = b via Gaussian elimination with partial pivoting
@@ -156,17 +151,23 @@ export function solveInverseHomographyMatrix(
 	return h;
 }
 
-function sampleLanczos3Premultiplied(
+function lookupLanczos(distance: number): number {
+	const absD = distance < 0 ? -distance : distance;
+	if (absD >= LANCZOS_A) return 0;
+	const idx = Math.min(LUT_SIZE, (absD * LUT_SCALE + 0.5) | 0);
+	return LANCZOS_LUT[idx] ?? 0;
+}
+
+function sampleLanczos3PremultipliedInto(
 	src: Buffer | Uint8Array,
 	width: number,
 	height: number,
 	sx: number,
 	sy: number,
-	wx: Float64Array,
-	wy: Float64Array,
-): [number, number, number, number] {
+	outSample: Float64Array,
+): boolean {
 	if (sx < -0.5 || sx > width - 0.5 || sy < -0.5 || sy > height - 0.5) {
-		return [0, 0, 0, 0];
+		return false;
 	}
 
 	const ix0 = Math.floor(sx);
@@ -174,58 +175,174 @@ function sampleLanczos3Premultiplied(
 	const fx = sx - ix0;
 	const fy = sy - iy0;
 
-	let sumWx = 0;
-	let sumWy = 0;
-	for (let k = 0; k < 6; k++) {
-		const wkx = lanczosWeight(fx - (k - 2));
-		const wky = lanczosWeight(fy - (k - 2));
-		wx[k] = wkx;
-		wy[k] = wky;
-		sumWx += wkx;
-		sumWy += wky;
-	}
+	const wx0 = lookupLanczos(fx + 2);
+	const wx1 = lookupLanczos(fx + 1);
+	const wx2 = lookupLanczos(fx);
+	const wx3 = lookupLanczos(fx - 1);
+	const wx4 = lookupLanczos(fx - 2);
+	const wx5 = lookupLanczos(fx - 3);
+	const sumWx = wx0 + wx1 + wx2 + wx3 + wx4 + wx5;
+	const invWx = sumWx !== 0 ? 1 / sumWx : 1;
+	const nwx0 = wx0 * invWx;
+	const nwx1 = wx1 * invWx;
+	const nwx2 = wx2 * invWx;
+	const nwx3 = wx3 * invWx;
+	const nwx4 = wx4 * invWx;
+	const nwx5 = wx5 * invWx;
 
-	if (sumWx !== 0) {
-		for (let k = 0; k < 6; k++) wx[k] = (wx[k] ?? 0) / sumWx;
-	}
-	if (sumWy !== 0) {
-		for (let k = 0; k < 6; k++) wy[k] = (wy[k] ?? 0) / sumWy;
-	}
+	const wy0 = lookupLanczos(fy + 2);
+	const wy1 = lookupLanczos(fy + 1);
+	const wy2 = lookupLanczos(fy);
+	const wy3 = lookupLanczos(fy - 1);
+	const wy4 = lookupLanczos(fy - 2);
+	const wy5 = lookupLanczos(fy - 3);
+	const sumWy = wy0 + wy1 + wy2 + wy3 + wy4 + wy5;
+	const invWy = sumWy !== 0 ? 1 / sumWy : 1;
+	const nwy0 = wy0 * invWy;
+	const nwy1 = wy1 * invWy;
+	const nwy2 = wy2 * invWy;
+	const nwy3 = wy3 * invWy;
+	const nwy4 = wy4 * invWy;
+	const nwy5 = wy5 * invWy;
 
 	let accR = 0;
 	let accG = 0;
 	let accB = 0;
 	let accA = 0;
 
-	for (let ky = 0; ky < 6; ky++) {
-		const wY = wy[ky] ?? 0;
-		if (wY === 0) continue;
-		const py = Math.max(0, Math.min(height - 1, iy0 + ky - 2));
-		const rowOffset = py * width;
+	if (ix0 >= 2 && ix0 <= width - 4 && iy0 >= 2 && iy0 <= height - 4) {
+		const baseX = (ix0 - 2) * 4;
+		const rowStride = width * 4;
+		const row0 = (iy0 - 2) * rowStride + baseX;
+		for (let ky = 0; ky < 6; ky++) {
+			const wY =
+				ky === 0
+					? nwy0
+					: ky === 1
+						? nwy1
+						: ky === 2
+							? nwy2
+							: ky === 3
+								? nwy3
+								: ky === 4
+									? nwy4
+									: nwy5;
+			if (wY === 0) continue;
+			const rb = row0 + ky * rowStride;
+			let rowR = 0;
+			let rowG = 0;
+			let rowB = 0;
+			let rowA = 0;
 
-		for (let kx = 0; kx < 6; kx++) {
-			const w = wY * (wx[kx] ?? 0);
-			if (w === 0) continue;
-			const px = Math.max(0, Math.min(width - 1, ix0 + kx - 2));
-			const idx = (rowOffset + px) * 4;
-			const a = (src[idx + 3] ?? 0) / 255;
-			accR += (src[idx] ?? 0) * a * w;
-			accG += (src[idx + 1] ?? 0) * a * w;
-			accB += (src[idx + 2] ?? 0) * a * w;
-			accA += a * w;
+			let a = src[rb + 3] ?? 0;
+			if (a !== 0) {
+				const aw = a * INV_255 * nwx0;
+				rowR += (src[rb] ?? 0) * aw;
+				rowG += (src[rb + 1] ?? 0) * aw;
+				rowB += (src[rb + 2] ?? 0) * aw;
+				rowA += aw;
+			}
+			a = src[rb + 7] ?? 0;
+			if (a !== 0) {
+				const aw = a * INV_255 * nwx1;
+				rowR += (src[rb + 4] ?? 0) * aw;
+				rowG += (src[rb + 5] ?? 0) * aw;
+				rowB += (src[rb + 6] ?? 0) * aw;
+				rowA += aw;
+			}
+			a = src[rb + 11] ?? 0;
+			if (a !== 0) {
+				const aw = a * INV_255 * nwx2;
+				rowR += (src[rb + 8] ?? 0) * aw;
+				rowG += (src[rb + 9] ?? 0) * aw;
+				rowB += (src[rb + 10] ?? 0) * aw;
+				rowA += aw;
+			}
+			a = src[rb + 15] ?? 0;
+			if (a !== 0) {
+				const aw = a * INV_255 * nwx3;
+				rowR += (src[rb + 12] ?? 0) * aw;
+				rowG += (src[rb + 13] ?? 0) * aw;
+				rowB += (src[rb + 14] ?? 0) * aw;
+				rowA += aw;
+			}
+			a = src[rb + 19] ?? 0;
+			if (a !== 0) {
+				const aw = a * INV_255 * nwx4;
+				rowR += (src[rb + 16] ?? 0) * aw;
+				rowG += (src[rb + 17] ?? 0) * aw;
+				rowB += (src[rb + 18] ?? 0) * aw;
+				rowA += aw;
+			}
+			a = src[rb + 23] ?? 0;
+			if (a !== 0) {
+				const aw = a * INV_255 * nwx5;
+				rowR += (src[rb + 20] ?? 0) * aw;
+				rowG += (src[rb + 21] ?? 0) * aw;
+				rowB += (src[rb + 22] ?? 0) * aw;
+				rowA += aw;
+			}
+
+			accR += rowR * wY;
+			accG += rowG * wY;
+			accB += rowB * wY;
+			accA += rowA * wY;
+		}
+	} else {
+		for (let ky = 0; ky < 6; ky++) {
+			const wY =
+				ky === 0
+					? nwy0
+					: ky === 1
+						? nwy1
+						: ky === 2
+							? nwy2
+							: ky === 3
+								? nwy3
+								: ky === 4
+									? nwy4
+									: nwy5;
+			if (wY === 0) continue;
+			const py = Math.max(0, Math.min(height - 1, iy0 + ky - 2));
+			const rowOffset = py * width;
+			for (let kx = 0; kx < 6; kx++) {
+				const wX =
+					kx === 0
+						? nwx0
+						: kx === 1
+							? nwx1
+							: kx === 2
+								? nwx2
+								: kx === 3
+									? nwx3
+									: kx === 4
+										? nwx4
+										: nwx5;
+				const w = wY * wX;
+				if (w === 0) continue;
+				const px = Math.max(0, Math.min(width - 1, ix0 + kx - 2));
+				const idx = (rowOffset + px) * 4;
+				const rawA = src[idx + 3] ?? 0;
+				if (rawA === 0) continue;
+				const aw = rawA * INV_255 * w;
+				accR += (src[idx] ?? 0) * aw;
+				accG += (src[idx + 1] ?? 0) * aw;
+				accB += (src[idx + 2] ?? 0) * aw;
+				accA += aw;
+			}
 		}
 	}
 
 	const clampedA = Math.max(0, Math.min(1, accA));
 	if (clampedA <= 1e-4) {
-		return [0, 0, 0, 0];
+		return false;
 	}
 
-	const outR = Math.max(0, Math.min(255, Math.round(accR / clampedA)));
-	const outG = Math.max(0, Math.min(255, Math.round(accG / clampedA)));
-	const outB = Math.max(0, Math.min(255, Math.round(accB / clampedA)));
-	const outA = Math.max(0, Math.min(255, Math.round(clampedA * 255)));
-	return [outR, outG, outB, outA];
+	outSample[0] = accR;
+	outSample[1] = accG;
+	outSample[2] = accB;
+	outSample[3] = clampedA;
+	return true;
 }
 
 export function warpHomography(
@@ -298,9 +415,32 @@ export function warpHomography(
 	const yStart = Math.max(0, Math.floor(minY) - 1);
 	const yEnd = Math.min(height - 1, Math.ceil(maxY) + 1);
 
+	let srcMinX = width;
+	let srcMaxX = -1;
+	let srcMinY = height;
+	let srcMaxY = -1;
+	for (let y = 0; y < height; y++) {
+		const rowOffset = y * width * 4;
+		for (let x = 0; x < width; x++) {
+			if ((rgbaBuffer[rowOffset + x * 4 + 3] ?? 0) !== 0) {
+				if (x < srcMinX) srcMinX = x;
+				if (x > srcMaxX) srcMaxX = x;
+				if (y < srcMinY) srcMinY = y;
+				if (y > srcMaxY) srcMaxY = y;
+			}
+		}
+	}
+
 	const out = Buffer.alloc(width * height * 4);
-	const wx = new Float64Array(6);
-	const wy = new Float64Array(6);
+	if (srcMaxX < srcMinX || srcMaxY < srcMinY) {
+		return { data: out, width, height };
+	}
+
+	const boundMinX = srcMinX - LANCZOS_A;
+	const boundMaxX = srcMaxX + LANCZOS_A;
+	const boundMinY = srcMinY - LANCZOS_A;
+	const boundMaxY = srcMaxY + LANCZOS_A;
+	const sampleBuf = new Float64Array(4);
 
 	const subOffsets = supersample === 2 ? [-0.25, 0.25] : [0];
 	const invSubCount = 1 / (subOffsets.length * subOffsets.length);
@@ -320,21 +460,30 @@ export function warpHomography(
 					if (Math.abs(denom) <= 1e-9) continue;
 					const sx = (h0 * px + h1 * py + h2) / denom;
 					const sy = (h3 * px + h4 * py + h5) / denom;
+					if (
+						sx < boundMinX ||
+						sx > boundMaxX ||
+						sy < boundMinY ||
+						sy > boundMaxY
+					) {
+						continue;
+					}
 
-					const [r, g, b, a] = sampleLanczos3Premultiplied(
-						rgbaBuffer,
-						width,
-						height,
-						sx,
-						sy,
-						wx,
-						wy,
-					);
-					const alphaNorm = a / 255;
-					sumR += r * alphaNorm;
-					sumG += g * alphaNorm;
-					sumB += b * alphaNorm;
-					sumA += alphaNorm;
+					if (
+						sampleLanczos3PremultipliedInto(
+							rgbaBuffer,
+							width,
+							height,
+							sx,
+							sy,
+							sampleBuf,
+						)
+					) {
+						sumR += sampleBuf[0] ?? 0;
+						sumG += sampleBuf[1] ?? 0;
+						sumB += sampleBuf[2] ?? 0;
+						sumA += sampleBuf[3] ?? 0;
+					}
 				}
 			}
 

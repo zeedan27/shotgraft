@@ -249,11 +249,40 @@
 
 ---
 
+## Phase 4: Polish (Headless Visual Output, Payload Copy & Ergonomics Audit)
+
+### Phase 4 Entry Gate (Headless Scope & Governance)
+
+- [x] Confirm headless Cycle 1 scope (`Layer 1 Frontend` deferred to Cycle 2 `Backlog B-001`; web UI skills `impeccable`, `web-design-guidelines`, and `vercel-react-best-practices` remain dormant per `findings.md` §5) and load Phase 4 audit governance (`references/review-and-quality.md`, `verification-before-completion`, `requesting-code-review`, active `architecture/*.md` SOPs, and `skills/shotgraft/SKILL.md`).
+
+### Audit 4A — Real Visual Finish Gate (Rendered PNG & SVG Fidelity via `.tmp/phase4-audit/`)
+
+- [x] Generate a compiled-artifact visual gallery in `.tmp/phase4-audit/` (ignored by git) using `dist/index.js` and `dist/cli.js` against realistic high-contrast UI screenshots and ANSI terminal output, and visually inspect rendered PNG captures via multimodal `read_file` (never relying on mechanical unit tests alone).
+- [x] **13 `FrameStyle` Bezels:** Inspect `none`, `macos-dark`, `macos-light`, `glass`, `browser-arc`, `browser-chrome`, `terminal-ghostty`, `terminal-macos`, `vscode`, `split-diff`, `phone-pro`, `android-pixel`, and `tablet` for titlebar/traffic-light spacing, URL pill legibility, `split-diff` center divider & labels, `phone-pro` Dynamic Island clearance, `borderRing` crispness, and asymmetric bottom corner masking with zero screenshot obstruction.
+- [x] **Dark/Light `<picture>` Pairs:** Inspect matched `-dark.png` and `-light.png` outputs from `shotgraft render --dark-light` and MCP `beautify_readme` confirming distinct `macos-dark` / `macos-light` pairing, background separation, and chrome contrast.
+- [x] **7 Backgrounds, 4 Shadows & Clamped Tiled Grain:** Inspect all 7 `BackgroundPreset` values (`auto-mesh`, `obsidian-matte`, `archival-paper`, `dot-grid`, `cosmic-aurora`, `transparent`, `custom-gradient`), all 4 `ShadowPreset` values (`none`, `soft`, `studio`, `dramatic`), and `128×128` tiled `<feTurbulence numOctaves="3">` grain for clean alpha edges, shadow feathering, and absence of visible tile seams.
+- [x] **3D Homography Sharpness:** Inspect `tilt-left`, `tilt-right`, and `isometric-float` on dense UI text verifying 2x-supersampled Lanczos-3 sharpness with zero dark alpha fringes, jaggies, or clipped corners.
+- [x] **Multi-Slot Layouts & Satori Hero Banners:** Inspect `hero-banner` (`1600×500` with badge, title, subtitle, sanitized SVG icon), `og-card` (`1200×630`), `side-by-side`, `cascade`, and `bento-grid` (`2` and `3` columns) for typography hierarchy, wrapping balance, icon alignment, and zero overflow; verify `buildSceneSvg` emits valid browser-portable SVG (`numOctaves <= 9`, zero external URLs).
+
+### Audit 4B — Outward-Facing Payload, Copy & CLI/MCP Ergonomics
+
+- [x] **CLI `--help` & Human Output:** Run compiled `dist/cli.js --help` and `<cmd> --help` for `render`, `hero`, `presets`, `mcp`, and `install`; verify flag parity with `architecture/cli.md` and `skills/shotgraft/SKILL.md`, concise non-`--json` summaries, and zero leaked internal stack traces or spec jargon.
+- [x] **CLI `--json` & Error Envelopes (5 States):** Audit success, empty/missing input (exit `1`), validation error (exit `2`), path containment / external resource / pixel-limit blocks (exit `3`), and render/install errors (exit `1`) for actionable messages and zero `os.homedir()` or secret leakage.
+- [x] **MCP Tool Copy & Payloads:** Inspect live compiled `dist/cli.js mcp` `tools/list` (`G01`–`G16` copy clarity, zero prose-enum patterns, `< 3,000` tokens) and tool output JSON / GitHub `<picture>` Markdown formatting.
+- [x] **Agent Skill (`skills/shotgraft/SKILL.md`) & Package Metadata:** Audit YAML frontmatter hygiene (including removing leading blank line inside `---` if present), exact CLI/MCP parity, routing clarity, and `package.json` publish metadata (`description`, `keywords`, `bin`, `exports`, `files`).
+
+### Audit 4C — Targeted Polish Remediation (Conditional — Only If Audits 4A/4B Find Defects)
+
+- [x] Remediate any visual, layout, copy, or ergonomics defects uncovered in Audits 4A–4B in small slices (`<= 5` code files per slice), updating touched SOPs first, adding regression tests for behavioral changes, re-capturing before/after PNGs via `read_file`, and parking out-of-scope ideas in `findings.md` (`## Backlog (Future Cycles)`).
+- [x] Run canonical `pnpm run check`, enforce Guard the Bar, and run a fresh read-only adversarial review on any Phase 4 code edits.
+
+### Phase 4 Checkpoint — Stop
+
+- [x] Log visual finish-gate results, copy/ergonomics audit evidence, and fresh `pnpm run check` proof in `progress.md`, commit any Phase 4 polish changes cleanly, and **STOP** for explicit user sign-off before reading Phase 5 skills and expanding Phase 5.
+
+---
+
 ## Remaining Phases (Expand Only at Phase Entry)
-
-### Phase 4: Polish _(Headless Quality & Output Audit)_
-
-- Audit rendered PNG/SVG outputs across all 12 bezels, dark/light `<picture>` pairs, `3D` homography sharpness, `numOctaves <= 9` grain fidelity, `SKILL.md` routing clarity, and CLI `--help` / `--json` ergonomics.
 
 ### Phase 5: Execution (Gate 2 & Release)
 

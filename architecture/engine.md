@@ -20,7 +20,7 @@
 
 - **Quad Validation:** Rejects non-convex or collinear/degenerate quads (`|cross| <= 1e-6`) via `isValidConvexQuad`, throwing `ShotgraftError("VALIDATION_ERROR")`.
 - **Inverse DLT Solver:** Solves the `8×8` linear system mapping destination pixel coordinates `(x', y')` back to source coordinates `(x, y)` using Gaussian elimination with partial pivoting (`|pivot| > 1e-9`).
-- **Resampling Kernel:** Precomputed `Float32Array` Lanczos-3 (`a = 3`, `4096` LUT entries), separable `6×6` weights (`wx`, `wy`), premultiplied-alpha accumulation to prevent dark border fringes, and `2×2` subpixel supersampling (`supersample: 1 | 2`, default `2`).
+- **Resampling Kernel:** Precomputed `Float32Array` Lanczos-3 (`a = 3`, `4096` LUT entries), zero-allocation separable `6×6` weights (`wx`, `wy`) with transparent-pixel fast-skip, premultiplied-alpha accumulation to prevent dark border fringes, and `2×2` subpixel supersampling (`supersample: 1 | 2`, default `2`).
 - **AABB Optimization:** Computes the destination quad's tight axis-aligned bounding box so pixels outside the quad stay transparent (`rgba = 0,0,0,0`) without kernel evaluation.
 
 ---
