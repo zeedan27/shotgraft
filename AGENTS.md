@@ -12,7 +12,7 @@ You are the **System Pilot**. Build deterministic, self-healing, production-grad
 - Tier: T1 Production (Local-First Programmatic Library, Headless Rendering Engine, CLI, Stdio MCP Server & Agent Skill)
 - Stack: TypeScript 5.x (Node >= 22.13.0, ESM), pnpm, Zod v4, @resvg/resvg-js, sharp, satori (flexbox text overlays only), @modelcontextprotocol/sdk, Commander, bundled SIL OFL TTF fonts, Vitest, Biome, tsup
 - Core Commands: check `pnpm run check` (`check:fast` `pnpm run check:fast`) | typecheck `pnpm run typecheck` | build `pnpm run build` | test `pnpm run test` | lint `pnpm run lint`
-- Current Cycle & Phase: Cycle 1 — Phase 5, Stage 5B Gate 2 Complete (awaiting user approval for Stage 5C release)
+- Current Cycle & Phase: Cycle 1 — Complete (GitHub zeedan27/shotgraft released & CI green; npm publish deferred pending npm login)
 
 ## Precedence Hierarchy
 

@@ -381,3 +381,28 @@ Verified installed locally in `C:\Users\Zeedan\.gemini\config\skills` and `C:\Us
 | Physical GUI/Hardware Co-Pilot Live Verification            | `N/A`            | `N/A`                                        | Headless CLI/stdio MCP/library runtime (`findings.md` §2); zero mic/hotkey/overlay hardware boundaries                             |
 | Adversarial & Blind Pre-Gate 2 Review                       | `PASS`           | `VERIFIED`                                   | `68993aba`, `83be03e9`, and interdiff `482782e6` (`0` surviving findings)                                                          |
 | Deploy Rule Prerequisites (`git status` clean)              | `PASS`           | `NOT PERFORMED (awaiting Stage 5C approval)` | Committed code only; awaiting user sign-off for `git push` / `npm publish`                                                         |
+
+---
+
+## Cycle 1 — Phase 5, Stage 5C: Release Execution & Handoff (2026-12-16)
+
+### Release & CI Verification
+
+- **GitHub Repository:** `https://github.com/zeedan27/shotgraft` (public, `origin/main` at `6cd8dd2890daf3588dbe05b0e0a6ad1f6326c678`).
+- **GitHub Actions CI (Run [`49852317768`](https://github.com/zeedan27/shotgraft/actions/runs/49852317768)):** `conclusion: "success"` across both jobs:
+  - `Check & Dependency Audit` (`pnpm run check` + `pnpm audit --prod`): `success` (`28s`).
+  - `Secret Scan` (`gitleaks/gitleaks-action`): `success` (`5s`).
+- **First-Push CI Self-Anneal (`49851794222` → `6cd8dd2`):**
+  - `tests/e2e-integration.test.ts` previously used a static `import("../dist/index.js")`, causing `tsc --noEmit` inside `pnpm run check:fast` to fail on a fresh CI checkout before `pnpm run build` ran. Replaced with `pathToFileURL(path.join(REPO_ROOT, "dist", "index.js")).href` + `import type * as ShotgraftApi from "../src/index.js"` and verified locally with `dist/` deleted (`pnpm run check:fast` + `pnpm run check`, `10/10` files, `87/87` tests).
+  - `gitleaks/gitleaks-action` failed on the initial repo-creation push because the root commit had no parent (`<root>^..HEAD`); the subsequent push (`6cd8dd2`) on top of `435c4a7` resolved the git log range and passed.
+- **npm Publish:** `NOT PERFORMED (deferred — npm CLI not logged in / ENEEDAUTH; user approved skipping for now)`. Ready to run `npm publish --access public` after `npm login`.
+
+### Updated Target Acceptance Summary
+
+| Gate 2 Requirement                           | `Local Checks` | `Target Acceptance`                                   |
+| -------------------------------------------- | -------------- | ----------------------------------------------------- |
+| Canonical `check` & Guard the Bar            | `PASS`         | `VERIFIED` (GitHub Actions run `49852317768`)         |
+| Secret Scan (`gitleaks`) & `.env.example`    | `PASS`         | `VERIFIED` (GitHub Actions run `49852317768`)         |
+| Dependency Security Audit (`pnpm audit`)     | `PASS`         | `VERIFIED` (`pnpm audit --prod` in run `49852317768`) |
+| GitHub Release (`zeedan27/shotgraft` `main`) | `PASS`         | `VERIFIED` (`https://github.com/zeedan27/shotgraft`)  |
+| npm Registry Publish (`shotgraft@0.1.0`)     | `PASS` (pack)  | `NOT PERFORMED (deferred — npm CLI not logged in)`    |

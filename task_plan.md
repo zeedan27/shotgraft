@@ -309,4 +309,4 @@
 
 ### Stage 5C — Release Execution & Handoff (Only After Explicit User Approval)
 
-- [ ] Verify Deploy Rule prerequisites (`git status` clean, `.gitignore` + `package.json` `files` verified, committed code only), execute user-approved release target(s) (GitHub remote push + green CI workflow and/or `npm publish`), update `Target Acceptance` in `progress.md` and `AGENTS.md`, and recommend `/learn` to persist project learnings.
+- [x] Verify Deploy Rule prerequisites (`git status` clean, `.gitignore` + `package.json` `files` verified, committed code only), create public GitHub repo `zeedan27/shotgraft`, push `main` (`6cd8dd2`), verify green CI (`49852317768`), update `Target Acceptance` in `progress.md` and `AGENTS.md` (`npm publish` deferred pending user `npm login`), and recommend `/learn` to persist project learnings.
