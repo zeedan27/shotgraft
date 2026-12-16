@@ -282,8 +282,31 @@
 
 ---
 
-## Remaining Phases (Expand Only at Phase Entry)
+## Phase 5: Execution (Gate 2 & Release)
 
-### Phase 5: Execution (Gate 2 & Release)
+### Phase 5 Entry Gate (Skills, Deploy Rule & Tooling Grounding)
 
-- Verify Gate 2 checklist: `pnpm run check`, `gitleaks`, `pnpm audit`, compiled `dist/cli.js` + live stdio MCP smoke tests, `apigraft grade --stdio` (`100 / 100 A+`), GitHub Actions CI workflow (40-char pinned SHAs), and `architecture/maintenance.md` runbook.
+- [x] Read `references/caching-and-scaling.md`, `references/skills-and-safety.md` (Deploy Rule), `references/review-and-quality.md`, `requesting-code-review`, and `verification-before-completion` via `read_file`; confirmed headless npm package (`Layer 5`), local CPU execution (`Layer 6`), and GitHub Actions CI (`Layer 7`) scope (zero cloud platform packs or infra MCPs required in Cycle 1).
+- [x] Verified local release tooling: `gitleaks`, `gh`, `npm`, `pnpm`, and sibling `d:\Projects\apigraft\dist\cli.js` present; `.github/workflows/` and root `README.md` to be authored in Stage 5A; zero `git remote` configured yet.
+
+### Stage 5A — Release Infrastructure, Package Hygiene & Operations Runbook
+
+- [ ] Create `.github/workflows/ci.yml` with `permissions: contents: read`, 40-char pinned Action SHAs (`actions/checkout`, `pnpm/action-setup`, `actions/setup-node`, `gitleaks/gitleaks-action`), running exact canonical `pnpm run check` and `gitleaks` on PRs and pushes to `main`.
+- [ ] Author concise root `README.md` (installation, programmatic library, CLI, 8-client MCP setup, security bounds — zero internal spec jargon) and inspect `npm pack --dry-run` tarball manifest (`dist/`, `assets/fonts/`, `skills/shotgraft/SKILL.md`, `README.md`, `package.json`; confirm zero `.env*`, `.tmp/`, `tests/`, `.agents/`, or secrets included).
+- [ ] Finalize `architecture/maintenance.md` with canonical `pnpm run check` + CI parity, secret & dependency hygiene (`gitleaks`, `pnpm audit`), npm release steps, post-publish rollback procedure (`npm deprecate` / patch release / `npm unpublish` window + numeric vs-baseline rollback criteria: `> 0` test/check failures, `> 200 ms` warm 2D or `> 500 ms` warm 3D p95, or `< 100/100` MCP grade), and Deferred-layer revisit triggers synced with `findings.md`.
+
+### Stage 5B — Production Readiness Gate (Gate 2) & Final Security Audit
+
+- [ ] **Canonical Check & Guard the Bar:** Run fresh `pnpm run check` (`biome`, `tsc`, `tsup`, `vitest run`) confirming `0` errors, `0` warnings, `0` Guard-the-Bar loosenings, and untouched protected configs (`tsconfig.json`, `biome.json`, `tsup.config.ts`, `vitest.config.ts`).
+- [ ] **Secret Scan & Dependency Audit:** Run `gitleaks detect --source . --verbose` (working tree + full git history) and `pnpm audit --audit-level=moderate`; verify `0` leaked secrets and `0` unaddressed High/Critical vulnerabilities (log any accepted dev-only waivers in `architecture/decisions.md`).
+- [ ] **Compiled-Binary, Live Negative-Path & `apigraft grade` Smoke Tests (`Steps → Explicit Success Criteria → Cleanup`):**
+  - Run compiled `dist/cli.js` across `presets`, `render`, `hero`, `install --client all --dry-run`, and live negative-path errors (`../escape.png`, `https://example.com/a.png`, missing file), confirming both actionable CLI JSON error envelopes (`stdout`) and correlated redacted JSON logs (`stderr`) with zero `os.homedir()` or secret leaks.
+  - Run live `node d:\Projects\apigraft\dist\cli.js grade --stdio "node dist/cli.js mcp"` confirming **`100 / 100` (`A+`)**, `0` deductions across `G01`–`G16`, `toolCount = 5`, `estimatedTokens <= 3,000`.
+  - Inspect packed tarball (`npm pack --dry-run` + isolated temp-dir `npm pack` extraction & cleanup) confirming all runtime assets (`dist/*`, `assets/fonts/*.ttf`, `assets/fonts/OFL-1.1.txt`, `skills/shotgraft/SKILL.md`, `README.md`) load cleanly.
+- [ ] **Gate 2 N/A & Deferred Boundary Accounting:** Record explicit `Local Checks` (`PASS | FAIL`) vs. `Target Acceptance` (`VERIFIED | NOT PERFORMED | N/A`) in `progress.md`, documenting why web-only Gate 2 items (OAuth/cookies, multi-tenant DB/RLS/migrations/backups, server pricing/webhooks, HTTP perimeter headers, rate limiting, HTTP `/healthz/*` probes/autoscaling, cloud cost caps, and physical GUI/hardware Co-Pilot Live Verification) are `N/A` / `Deferred` per `findings.md`.
+- [ ] **Final Adversarial & Blind Pre-Gate 2 Review:** Dispatch fresh read-only adversarial reviewer (`requesting-code-review` + `references/review-and-quality.md`, with blind pass on CI workflow, packaging, and security boundaries); fix any surviving findings and re-run `pnpm run check`.
+- [ ] **Gate 2 Hard Stop:** Commit Stage 5A/5B artifacts cleanly (named files only, clean `git status`), record full Gate 2 evidence in `progress.md`, and **STOP** for explicit user approval before any `git push` or `npm publish` (Deploy Rule).
+
+### Stage 5C — Release Execution & Handoff (Only After Explicit User Approval)
+
+- [ ] Verify Deploy Rule prerequisites (`git status` clean, `.gitignore` + `package.json` `files` verified, committed code only), execute user-approved release target(s) (GitHub remote push + green CI workflow and/or `npm publish`), update `Target Acceptance` in `progress.md` and `AGENTS.md`, and recommend `/learn` to persist project learnings.
