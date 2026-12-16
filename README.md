@@ -1,3 +1,5 @@
+![shotgraft](docs/assets/hero-banner.png)
+
 # shotgraft
 
 **Deterministic local mockup rendering engine, TypeScript/ESM library, CLI, stdio MCP server, and Agent Skill built around `ShotSpec` v1.0.**
@@ -10,6 +12,12 @@ Turn raw UI screenshots and ANSI terminal output into studio-grade, cross-OS ide
 - **13 Clean-Room Frames & 3D Perspective Warps:** Desktop, browser, editor, terminal (`terminal-ghostty`, `terminal-macos` with ANSI SGR color parsing), diff (`split-diff`), phone, and tablet SVG bezels, plus 2x-supersampled Lanczos-3 inverse projective homography (`tilt-left`, `tilt-right`, `isometric-float`, or custom convex quad).
 - **GitHub README Dark/Light Assets:** Generate matched `-dark.png` and `-light.png` pairs with `<picture>` `prefers-color-scheme` Markdown in a single command.
 - **AI-Agent Native:** Ships a stdio MCP server (`5` tools), a 1-command installer for `8` AI coding clients, and a bundled Agent Skill (`skills/shotgraft/SKILL.md`).
+
+## Architecture
+
+![shotgraft Architecture](docs/assets/architecture.png)
+
+`shotgraft` separates entry surfaces (`CLI`, `MCP`, `ESM API`, `install`) from canonical Zod v4 contracts, workspace path containment, pure-TS OKLCH/Lanczos-3 math, browser-portable SVG templates, and the headless `@resvg/resvg-js` + `sharp` compositor.
 
 ## Requirements & Installation
 
