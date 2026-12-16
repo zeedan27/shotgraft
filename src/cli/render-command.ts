@@ -191,6 +191,10 @@ export async function executeRenderCommand(
 				"--dark-light is not supported when replaying a .shotspec.json sidecar",
 			);
 		}
+		const absOut = resolveContainedPath(workspaceRoot, outRel);
+		const absSidecar = opts.sidecar
+			? resolveContainedPath(workspaceRoot, deriveSidecarRelPath(outRel))
+			: undefined;
 		const sidecar = readShotSpecSidecar(workspaceRoot, firstInput);
 		const overrideSpec: ShotSpecInput = {
 			...sidecar,
@@ -220,12 +224,12 @@ export async function executeRenderCommand(
 			},
 		};
 
-		const renderOpts = loadIconFromSpec(
-			sidecar.typography?.iconPath,
-			workspaceRoot,
-		);
+		if (sidecar.typography?.iconPath !== undefined) {
+			assertNoExternalResources(sidecar.typography.iconPath);
+			resolveContainedPath(workspaceRoot, sidecar.typography.iconPath);
+		}
 		const sidecarInputs = sidecar.inputs ?? [];
-		const slots: ComposeSlotInput[] = sidecarInputs.map((item) => {
+		for (const item of sidecarInputs) {
 			if (item.kind === "image") {
 				if (!item.path) {
 					throw new ShotgraftError(
@@ -234,8 +238,18 @@ export async function executeRenderCommand(
 					);
 				}
 				assertNoExternalResources(item.path);
+				resolveContainedPath(workspaceRoot, item.path);
+			}
+		}
+
+		const renderOpts = loadIconFromSpec(
+			sidecar.typography?.iconPath,
+			workspaceRoot,
+		);
+		const slots: ComposeSlotInput[] = sidecarInputs.map((item) => {
+			if (item.kind === "image") {
 				return {
-					imageBuffer: readContainedFile(workspaceRoot, item.path),
+					imageBuffer: readContainedFile(workspaceRoot, item.path ?? ""),
 					caption: item.caption,
 				};
 			}
@@ -256,15 +270,10 @@ export async function executeRenderCommand(
 						)
 					: await composeMockup(slots, overrideSpec, renderOpts);
 
-		const absOut = resolveContainedPath(workspaceRoot, outRel);
 		writeFileAtomic(absOut, res.pngBuffer);
 
 		let sidecarPath: string | undefined;
-		if (opts.sidecar) {
-			const absSidecar = resolveContainedPath(
-				workspaceRoot,
-				deriveSidecarRelPath(outRel),
-			);
+		if (absSidecar) {
 			writeFileAtomic(
 				absSidecar,
 				canonicalizeShotSpecJson({
@@ -321,11 +330,14 @@ export async function executeRenderCommand(
 				"--dark-light requires a single input image",
 			);
 		}
-		const buf = readContainedFile(workspaceRoot, firstInput);
+		resolveContainedPath(workspaceRoot, outRel);
 		const { darkRel, lightRel, sidecarRel } = deriveDarkLightPaths(outRel);
 		const absDark = resolveContainedPath(workspaceRoot, darkRel);
 		const absLight = resolveContainedPath(workspaceRoot, lightRel);
 		const absSidecar = resolveContainedPath(workspaceRoot, sidecarRel);
+		resolveContainedPath(workspaceRoot, firstInput);
+
+		const buf = readContainedFile(workspaceRoot, firstInput);
 
 		const darkSrc = toPosixRelative(workspaceRoot, absDark);
 		const lightSrc = toPosixRelative(workspaceRoot, absLight);
@@ -365,6 +377,14 @@ export async function executeRenderCommand(
 	}
 
 	// Standard single or multi-image render
+	const absOut = resolveContainedPath(workspaceRoot, outRel);
+	const absSidecar = opts.sidecar
+		? resolveContainedPath(workspaceRoot, deriveSidecarRelPath(outRel))
+		: undefined;
+	for (const p of inputs) {
+		resolveContainedPath(workspaceRoot, p);
+	}
+
 	const buffers = inputs.map((p) => readContainedFile(workspaceRoot, p));
 	const res =
 		buffers.length === 1
@@ -374,15 +394,10 @@ export async function executeRenderCommand(
 					specPatch,
 				);
 
-	const absOut = resolveContainedPath(workspaceRoot, outRel);
 	writeFileAtomic(absOut, res.pngBuffer);
 
 	let sidecarPath: string | undefined;
-	if (opts.sidecar) {
-		const absSidecar = resolveContainedPath(
-			workspaceRoot,
-			deriveSidecarRelPath(outRel),
-		);
+	if (absSidecar) {
 		writeFileAtomic(
 			absSidecar,
 			canonicalizeShotSpecJson({

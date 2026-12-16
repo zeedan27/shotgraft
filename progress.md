@@ -253,3 +253,22 @@ Verified installed locally in `C:\Users\Zeedan\.gemini\config\skills` and `C:\Us
 - **Tests (`tests/renderer.test.ts`, `tests/security.test.ts`):** Verified `renderDarkLightPair()` emits distinct dark/light PNGs (`macos-dark` vs. `macos-light`) and `> 4096×4096` canvas schema violations throw `PIXEL_LIMIT_EXCEEDED` (exit `3`) in both `renderMockup()` and `readShotSpecSidecar()`. TDD RED verified before implementation.
 - **Canonical Check (`pnpm run check`):** `biome check .` (`66` files, `0` errors), `tsc --noEmit` (`0` errors), `tsup` ESM + DTS build clean, `vitest run` (`10/10` files, `81/81` passed in `17.80s`).
 - **Adversarial Review:** Fresh read-only reviewer (`b7ba4d49`) returned zero surviving Spec or Standards findings.
+
+
+---
+
+## Cycle 1 — Phase 3, Convergence Slice C3: Pre-Read Containment & Final Convergence Audit (2026-12-16)
+
+### Implemented & Verified
+
+- **SOPs:** [architecture/mcp.md](file:///d:/Projects/shotgraft/architecture/mcp.md), [architecture/cli.md](file:///d:/Projects/shotgraft/architecture/cli.md)
+- **Code (3 files):** `src/mcp/handlers.ts` (`resolveOutputTargets` / `writeResolvedOutputTargets`, pre-resolved `plannedAssets` & `plannedHero` in `handleBeautifyReadme`, pre-read containment in `handleFrameScreenshot`, `handleCreateHeroBanner`, `handleComposeLayout`), `src/cli/render-command.ts` (pre-read `outRel`, derived sidecar/dark-light, and sidecar `iconPath` / `inputs[].path` containment), `src/cli/hero-command.ts` (pre-read `outRel` & derived sidecar containment).
+- **Tests (`tests/mcp.test.ts`, `tests/cli-render.test.ts`):** Verified `PATH_CONTAINMENT_ERROR` (exit `3`) fires before any disk read (`missing.png` / `missing-icon.svg` / `missing-dir` / trailing-dot `bad.` `--dark-light` / `bad-inputs.shotspec.json`). TDD RED verified (`FILE_NOT_FOUND` exit `1`) before implementation.
+- **Canonical Check (`pnpm run check`):** `biome check .` (`66` files, `0` errors), `tsc --noEmit` (`0` errors), `tsup` ESM + DTS build clean, `vitest run` (`10/10` files, `83/83` passed in `18.34s`).
+- **Adversarial & Blind Reviews:** Fresh read-only adversarial reviewer (`d6b07632`) and blind security reviewer (`064d98d7`) both returned zero surviving findings.
+
+### Pre-Checkpoint Convergence Audit (Round 2): `CONVERGED`
+
+- **Audited:** `31` files in `src/`, `10` test files (`83` tests), `3` bundled OFL fonts + `OFL-1.1.txt` in `assets/fonts/`, and `skills/shotgraft/SKILL.md` (`94` lines) against `AGENTS.md`, `findings.md`, `architecture/schemas.md`, and `task_plan.md`.
+- **Result:** `0 CRITICAL`, `0 HIGH`, `0 MEDIUM`, `0` unmapped/unrequested items (`C1`, `C2`, `C3` all `RESOLVED`; `8/8` `WHEN → THEN` requirements and `5/5` Hard Invariants verified; `B-005` remains parked `LOW` in `findings.md`).
+- **Checkpoint Status:** Stopped at **Phase 3 Checkpoint** awaiting user sign-off before Phase 4.

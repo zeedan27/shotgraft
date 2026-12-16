@@ -41,6 +41,12 @@ export interface HeroCommandResult {
 const HERO_CANVAS_PRESETS = ["readme-hero", "og-card", "social-x"] as const;
 type HeroCanvasPreset = (typeof HERO_CANVAS_PRESETS)[number];
 
+function deriveSidecarRelPath(outputPath: string): string {
+	return /\.png$/i.test(outputPath)
+		? outputPath.replace(/\.png$/i, ".shotspec.json")
+		: `${outputPath}.shotspec.json`;
+}
+
 export async function executeHeroCommand(
 	opts: HeroCommandOptions,
 	workspaceRoot: string,
@@ -84,10 +90,16 @@ export async function executeHeroCommand(
 
 	const outRel = opts.out ?? "hero.png";
 	assertNoExternalResources(outRel);
+	if (opts.icon !== undefined) {
+		assertNoExternalResources(opts.icon);
+	}
+	const absOut = resolveContainedPath(workspaceRoot, outRel);
+	const absSidecar = opts.sidecar
+		? resolveContainedPath(workspaceRoot, deriveSidecarRelPath(outRel))
+		: undefined;
 
 	const renderOpts: RenderOptions = {};
 	if (opts.icon !== undefined) {
-		assertNoExternalResources(opts.icon);
 		const iconBuf = readContainedFile(workspaceRoot, opts.icon);
 		if (/\.svg$/i.test(opts.icon)) {
 			renderOpts.iconSvg = iconBuf.toString("utf8");
@@ -112,18 +124,13 @@ export async function executeHeroCommand(
 		renderOpts,
 	);
 
-	const absOut = resolveContainedPath(workspaceRoot, outRel);
 	writeFileAtomic(absOut, res.pngBuffer);
 
 	const toPosix = (p: string) =>
 		path.relative(workspaceRoot, p).split(path.sep).join("/");
 
 	let sidecarPath: string | undefined;
-	if (opts.sidecar) {
-		const sidecarRel = /\.png$/i.test(outRel)
-			? outRel.replace(/\.png$/i, ".shotspec.json")
-			: `${outRel}.shotspec.json`;
-		const absSidecar = resolveContainedPath(workspaceRoot, sidecarRel);
+	if (absSidecar) {
 		writeFileAtomic(absSidecar, canonicalizeShotSpecJson(res.resolvedSpec));
 		sidecarPath = toPosix(absSidecar);
 	}

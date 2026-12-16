@@ -318,4 +318,89 @@ describe("CLI Render & Hero Commands", () => {
 				.code,
 		).toBe("EXTERNAL_RESOURCE_BLOCKED");
 	});
+
+	it("pre-validates --out and derived paths before reading inputs across render, sidecar replay, --dark-light, and hero", async () => {
+		const assertExit3Containment = async (argv: string[]) => {
+			const cap = captureIo();
+			const code = await runCli(["node", "shotgraft", ...argv], cap.io, tmpDir);
+			expect(code).toBe(3);
+			expect(
+				(JSON.parse(cap.getStdout()) as { error: { code: string } }).error.code,
+			).toBe("PATH_CONTAINMENT_ERROR");
+		};
+
+		await assertExit3Containment([
+			"render",
+			"missing.png",
+			"--out",
+			"../escape.png",
+			"--json",
+		]);
+
+		await assertExit3Containment([
+			"render",
+			"missing.shotspec.json",
+			"--out",
+			"../escape.png",
+			"--sidecar",
+			"--json",
+		]);
+
+		await assertExit3Containment([
+			"render",
+			"missing.png",
+			"--out",
+			"../escape.png",
+			"--dark-light",
+			"--json",
+		]);
+
+		await assertExit3Containment([
+			"render",
+			"missing.png",
+			"--out",
+			"bad.",
+			"--dark-light",
+			"--json",
+		]);
+
+		await assertExit3Containment([
+			"render",
+			"missing-a.png",
+			"../escape-b.png",
+			"--out",
+			"out/ok.png",
+			"--json",
+		]);
+
+		await assertExit3Containment([
+			"hero",
+			"--title",
+			"Demo",
+			"--icon",
+			"missing-icon.svg",
+			"--out",
+			"../escape-hero.png",
+			"--sidecar",
+			"--json",
+		]);
+
+		fs.writeFileSync(
+			path.join(tmpDir, "bad-inputs.shotspec.json"),
+			JSON.stringify({
+				schemaVersion: "1.0",
+				inputs: [
+					{ kind: "image", path: "missing-a.png" },
+					{ kind: "image", path: "../escape-b.png" },
+				],
+			}),
+		);
+		await assertExit3Containment([
+			"render",
+			"bad-inputs.shotspec.json",
+			"--out",
+			"out/replayed.png",
+			"--json",
+		]);
+	});
 });

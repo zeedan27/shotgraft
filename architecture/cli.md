@@ -1,6 +1,6 @@
 # SOP: CLI Commands, Envelopes & Exit Codes (`src/cli.ts`, `src/cli/`)
 
-> **Boundary Contract:** All CLI commands validate flags deterministically, enforce `assertNoExternalResources()` before `resolveContainedPath()` / `readContainedFile()`, write outputs via `writeFileAtomic()`, log diagnostics only to `stderr`, and emit `CliJsonEnvelope` on `stdout` when `--json` is passed.
+> **Boundary Contract:** All CLI commands validate flags deterministically, enforce `assertNoExternalResources()` and pre-resolve `outputPath`, derived sidecar / dark-light output paths, and input paths via `resolveContainedPath()` **before** reading inputs/icons/sidecars or rendering (including pre-validating `sidecar.typography?.iconPath` and all image `sidecar.inputs[].path` in sidecar replay mode before reading referenced files), write outputs via `writeFileAtomic()`, log diagnostics only to `stderr`, and emit `CliJsonEnvelope` on `stdout` when `--json` is passed.
 
 ---
 

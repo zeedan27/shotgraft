@@ -258,4 +258,85 @@ describe("Stdio MCP Server (5 G01-G16 Tools)", () => {
 		expect(externalText).toContain("EXTERNAL_RESOURCE_BLOCKED");
 		expect(fs.existsSync(path.join(tmpDir, "out/never2.png"))).toBe(false);
 	});
+
+	it("pre-validates outputPath, derived sidecar, and multi-input containment before any disk read", async () => {
+		const frameEscapeRes = await client.callTool({
+			name: "frame_screenshot",
+			arguments: {
+				inputPath: "missing.png",
+				outputPath: "../escape.png",
+			},
+		});
+		expect(frameEscapeRes.isError).toBe(true);
+		const frameEscapeText = (
+			frameEscapeRes.content as Array<{ type: string; text: string }>
+		)[0]?.text;
+		expect(frameEscapeText).toContain("PATH_CONTAINMENT_ERROR");
+
+		const frameReservedRes = await client.callTool({
+			name: "frame_screenshot",
+			arguments: {
+				ansiText: "ok",
+				outputPath: "CON.png",
+			},
+		});
+		expect(frameReservedRes.isError).toBe(true);
+		const frameReservedText = (
+			frameReservedRes.content as Array<{ type: string; text: string }>
+		)[0]?.text;
+		expect(frameReservedText).toContain("PATH_CONTAINMENT_ERROR");
+
+		const heroEscapeRes = await client.callTool({
+			name: "create_hero_banner",
+			arguments: {
+				title: "Demo",
+				iconPath: "missing-icon.svg",
+				outputPath: "../escape-hero.png",
+			},
+		});
+		expect(heroEscapeRes.isError).toBe(true);
+		const heroEscapeText = (
+			heroEscapeRes.content as Array<{ type: string; text: string }>
+		)[0]?.text;
+		expect(heroEscapeText).toContain("PATH_CONTAINMENT_ERROR");
+
+		const composeOutEscapeRes = await client.callTool({
+			name: "compose_layout",
+			arguments: {
+				inputPaths: ["missing-a.png", "missing-b.png"],
+				outputPath: "../escape-compose.png",
+			},
+		});
+		expect(composeOutEscapeRes.isError).toBe(true);
+		const composeOutEscapeText = (
+			composeOutEscapeRes.content as Array<{ type: string; text: string }>
+		)[0]?.text;
+		expect(composeOutEscapeText).toContain("PATH_CONTAINMENT_ERROR");
+
+		const composeInEscapeRes = await client.callTool({
+			name: "compose_layout",
+			arguments: {
+				inputPaths: ["missing-a.png", "../escape-b.png"],
+				outputPath: "out/ok.png",
+			},
+		});
+		expect(composeInEscapeRes.isError).toBe(true);
+		const composeInEscapeText = (
+			composeInEscapeRes.content as Array<{ type: string; text: string }>
+		)[0]?.text;
+		expect(composeInEscapeText).toContain("PATH_CONTAINMENT_ERROR");
+
+		const beautifyOutEscapeRes = await client.callTool({
+			name: "beautify_readme",
+			arguments: {
+				inputDir: "missing-dir",
+				outputDir: "../escape-dir",
+			},
+		});
+		expect(beautifyOutEscapeRes.isError).toBe(true);
+		const beautifyOutEscapeText = (
+			beautifyOutEscapeRes.content as Array<{ type: string; text: string }>
+		)[0]?.text;
+		expect(beautifyOutEscapeText).toContain("PATH_CONTAINMENT_ERROR");
+	});
 });

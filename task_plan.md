@@ -237,15 +237,15 @@
 - **Target code files:** `src/mcp/handlers.ts`, `src/cli/render-command.ts`, `src/cli/hero-command.ts`
 - **Tests:** `tests/mcp.test.ts`, `tests/cli-render.test.ts`
 - **Fix:** Pre-validate `outputPath` and derived sidecar/dark-light paths with `resolveContainedPath()` before reading inputs or rendering so unsafe output paths abort before any disk read or render.
-- [ ] Update `architecture/mcp.md` and `architecture/cli.md`
-- [ ] Write failing pre-read containment tests and verify RED
-- [ ] Implement 3 code files and verify GREEN + `pnpm run check`
-- [ ] Pass Guard the Bar + fresh read-only adversarial review
-- [ ] Re-run Pre-Checkpoint Convergence Audit (`Converged`), flush docs, and commit Slice C3
+- [x] Update `architecture/mcp.md` and `architecture/cli.md`
+- [x] Write failing pre-read containment tests and verify RED
+- [x] Implement 3 code files and verify GREEN + `pnpm run check`
+- [x] Pass Guard the Bar + fresh read-only adversarial review
+- [x] Re-run Pre-Checkpoint Convergence Audit (`Converged`), flush docs, and commit Slice C3
 
 ### Pre-Checkpoint Convergence Audit (Append-Only)
 
-- [ ] Run Convergence Audit (`references/spec-and-convergence.md`, Section 5) across `src/`, `tests/`, `skills/` against `AGENTS.md`, `findings.md`, `architecture/schemas.md`, and `task_plan.md`; record `Converged` in `progress.md` (or append `### Phase 3 Convergence Slices` if gaps exist) and STOP at Phase 3 Checkpoint
+- [x] Run Convergence Audit (`references/spec-and-convergence.md`, Section 5) across `src/`, `tests/`, `skills/` against `AGENTS.md`, `findings.md`, `architecture/schemas.md`, and `task_plan.md`; record `Converged` in `progress.md` (or append `### Phase 3 Convergence Slices` if gaps exist) and STOP at Phase 3 Checkpoint
 
 ---
 

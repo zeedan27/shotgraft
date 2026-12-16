@@ -69,33 +69,61 @@ function toPosixRelative(workspaceRoot: string, absPath: string): string {
 	return path.relative(workspaceRoot, absPath).split(path.sep).join("/");
 }
 
-function writeOutputWithOptionalSidecar(
+interface ResolvedOutputTargets {
+	absOut: string;
+	absSidecar?: string;
+	outputRel: string;
+	sidecarRel?: string;
+}
+
+function resolveOutputTargets(
 	workspaceRoot: string,
 	outputPath: string,
+	writeSidecar: boolean,
+): ResolvedOutputTargets {
+	assertNoExternalResources(outputPath);
+	const absOut = resolveContainedPath(workspaceRoot, outputPath);
+
+	if (!writeSidecar) {
+		return {
+			absOut,
+			outputRel: toPosixRelative(workspaceRoot, absOut),
+		};
+	}
+
+	const sidecarPath = deriveSidecarRelPath(outputPath);
+	assertNoExternalResources(sidecarPath);
+	const absSidecar = resolveContainedPath(workspaceRoot, sidecarPath);
+
+	return {
+		absOut,
+		absSidecar,
+		outputRel: toPosixRelative(workspaceRoot, absOut),
+		sidecarRel: toPosixRelative(workspaceRoot, absSidecar),
+	};
+}
+
+function writeResolvedOutputTargets(
+	targets: ResolvedOutputTargets,
 	pngBuffer: Buffer,
 	resolvedSpec: ShotSpec,
 	inputs: ShotSpec["inputs"],
-	writeSidecar: boolean,
 ): { outputPath: string; sidecarPath?: string } {
-	assertNoExternalResources(outputPath);
-	const absOut = resolveContainedPath(workspaceRoot, outputPath);
-	writeFileAtomic(absOut, pngBuffer);
+	writeFileAtomic(targets.absOut, pngBuffer);
 
-	if (!writeSidecar) {
-		return { outputPath: toPosixRelative(workspaceRoot, absOut) };
+	if (!targets.absSidecar) {
+		return { outputPath: targets.outputRel };
 	}
 
-	const sidecarRel = deriveSidecarRelPath(outputPath);
-	const absSidecar = resolveContainedPath(workspaceRoot, sidecarRel);
 	const sidecarSpec: ShotSpec = {
 		...resolvedSpec,
 		inputs,
 	};
-	writeFileAtomic(absSidecar, canonicalizeShotSpecJson(sidecarSpec));
+	writeFileAtomic(targets.absSidecar, canonicalizeShotSpecJson(sidecarSpec));
 
 	return {
-		outputPath: toPosixRelative(workspaceRoot, absOut),
-		sidecarPath: toPosixRelative(workspaceRoot, absSidecar),
+		outputPath: targets.outputRel,
+		sidecarPath: targets.sidecarRel,
 	};
 }
 
@@ -153,6 +181,15 @@ export async function handleFrameScreenshot(
 	}
 	assertNoExternalResources(args.outputPath);
 
+	const outTargets = resolveOutputTargets(
+		ctx.workspaceRoot,
+		args.outputPath,
+		args.writeSidecar !== false,
+	);
+	if (args.inputPath !== undefined) {
+		resolveContainedPath(ctx.workspaceRoot, args.inputPath);
+	}
+
 	const input =
 		args.inputPath !== undefined
 			? readContainedFile(ctx.workspaceRoot, args.inputPath)
@@ -183,13 +220,11 @@ export async function handleFrameScreenshot(
 			? [{ kind: "image", path: args.inputPath }]
 			: [{ kind: "ansi-text", text: args.ansiText }];
 
-	const files = writeOutputWithOptionalSidecar(
-		ctx.workspaceRoot,
-		args.outputPath,
+	const files = writeResolvedOutputTargets(
+		outTargets,
 		res.pngBuffer,
 		res.resolvedSpec,
 		sidecarInputs,
-		args.writeSidecar !== false,
 	);
 
 	return okTextResult({
@@ -206,6 +241,17 @@ export async function handleCreateHeroBanner(
 	ctx: McpHandlerContext,
 ): Promise<McpToolResult> {
 	assertNoExternalResources(args.outputPath);
+	if (args.iconPath !== undefined) {
+		assertNoExternalResources(args.iconPath);
+	}
+	const outTargets = resolveOutputTargets(
+		ctx.workspaceRoot,
+		args.outputPath,
+		args.writeSidecar !== false,
+	);
+	if (args.iconPath !== undefined) {
+		resolveContainedPath(ctx.workspaceRoot, args.iconPath);
+	}
 	const renderOpts = loadIconOptions(args.iconPath, ctx.workspaceRoot);
 
 	const res = await renderHeroBanner(
@@ -224,13 +270,11 @@ export async function handleCreateHeroBanner(
 		renderOpts,
 	);
 
-	const files = writeOutputWithOptionalSidecar(
-		ctx.workspaceRoot,
-		args.outputPath,
+	const files = writeResolvedOutputTargets(
+		outTargets,
 		res.pngBuffer,
 		res.resolvedSpec,
 		undefined,
-		args.writeSidecar !== false,
 	);
 
 	return okTextResult({
@@ -251,6 +295,15 @@ export async function handleComposeLayout(
 		assertNoExternalResources(p);
 	}
 
+	const outTargets = resolveOutputTargets(
+		ctx.workspaceRoot,
+		args.outputPath,
+		args.writeSidecar !== false,
+	);
+	for (const p of args.inputPaths) {
+		resolveContainedPath(ctx.workspaceRoot, p);
+	}
+
 	const buffers = args.inputPaths.map((p) => ({
 		imageBuffer: readContainedFile(ctx.workspaceRoot, p),
 	}));
@@ -268,13 +321,11 @@ export async function handleComposeLayout(
 		path: p,
 	}));
 
-	const files = writeOutputWithOptionalSidecar(
-		ctx.workspaceRoot,
-		args.outputPath,
+	const files = writeResolvedOutputTargets(
+		outTargets,
 		res.pngBuffer,
 		res.resolvedSpec,
 		sidecarInputs,
-		args.writeSidecar !== false,
 	);
 
 	return okTextResult({
@@ -324,19 +375,10 @@ export async function handleBeautifyReadme(
 		);
 	}
 
-	const generatedAssets: Array<{
-		source: string;
-		darkPath: string;
-		lightPath: string;
-		sidecarPath: string;
-		pictureMarkdown: string;
-	}> = [];
-
-	for (const fileName of imageFiles) {
+	const plannedAssets = imageFiles.map((fileName) => {
 		const relInput = path.join(args.inputDir, fileName);
-		const rawBuf = readContainedFile(ctx.workspaceRoot, relInput);
+		const absInput = resolveContainedPath(ctx.workspaceRoot, relInput);
 		const stem = fileName.replace(/\.[^.]+$/, "");
-
 		const darkAbs = resolveContainedPath(
 			ctx.workspaceRoot,
 			path.join(args.outputDir, `${stem}-dark.png`),
@@ -349,42 +391,76 @@ export async function handleBeautifyReadme(
 			ctx.workspaceRoot,
 			path.join(args.outputDir, `${stem}.shotspec.json`),
 		);
+		return {
+			fileName,
+			relInput,
+			inputRelPosix: toPosixRelative(ctx.workspaceRoot, absInput),
+			stem,
+			darkAbs,
+			lightAbs,
+			sidecarAbs,
+			darkSrc: toPosixRelative(ctx.workspaceRoot, darkAbs),
+			lightSrc: toPosixRelative(ctx.workspaceRoot, lightAbs),
+		};
+	});
 
-		const darkSrc = toPosixRelative(ctx.workspaceRoot, darkAbs);
-		const lightSrc = toPosixRelative(ctx.workspaceRoot, lightAbs);
+	const plannedHero = args.heroTitle
+		? {
+				heroDarkAbs: resolveContainedPath(
+					ctx.workspaceRoot,
+					path.join(args.outputDir, "hero-dark.png"),
+				),
+				heroLightAbs: resolveContainedPath(
+					ctx.workspaceRoot,
+					path.join(args.outputDir, "hero-light.png"),
+				),
+				heroSidecarAbs: resolveContainedPath(
+					ctx.workspaceRoot,
+					path.join(args.outputDir, "hero.shotspec.json"),
+				),
+			}
+		: undefined;
+
+	const generatedAssets: Array<{
+		source: string;
+		darkPath: string;
+		lightPath: string;
+		sidecarPath: string;
+		pictureMarkdown: string;
+	}> = [];
+
+	for (const asset of plannedAssets) {
+		const rawBuf = readContainedFile(ctx.workspaceRoot, asset.relInput);
 
 		const pair = await renderDarkLightPair(
 			rawBuf,
-			{ darkSrc, lightSrc, alt: stem },
+			{ darkSrc: asset.darkSrc, lightSrc: asset.lightSrc, alt: asset.stem },
 			{
 				frame: args.frame ? { style: args.frame } : undefined,
 				background: args.background ? { preset: args.background } : undefined,
 			},
 		);
 
-		writeFileAtomic(darkAbs, pair.dark.pngBuffer);
-		writeFileAtomic(lightAbs, pair.light.pngBuffer);
+		writeFileAtomic(asset.darkAbs, pair.dark.pngBuffer);
+		writeFileAtomic(asset.lightAbs, pair.light.pngBuffer);
 		writeFileAtomic(
-			sidecarAbs,
+			asset.sidecarAbs,
 			canonicalizeShotSpecJson({
 				...pair.dark.resolvedSpec,
 				inputs: [
 					{
 						kind: "image",
-						path: toPosixRelative(
-							ctx.workspaceRoot,
-							resolveContainedPath(ctx.workspaceRoot, relInput),
-						),
+						path: asset.inputRelPosix,
 					},
 				],
 			}),
 		);
 
 		generatedAssets.push({
-			source: fileName,
-			darkPath: darkSrc,
-			lightPath: lightSrc,
-			sidecarPath: toPosixRelative(ctx.workspaceRoot, sidecarAbs),
+			source: asset.fileName,
+			darkPath: asset.darkSrc,
+			lightPath: asset.lightSrc,
+			sidecarPath: toPosixRelative(ctx.workspaceRoot, asset.sidecarAbs),
 			pictureMarkdown: pair.pictureMarkdown,
 		});
 	}
@@ -398,19 +474,8 @@ export async function handleBeautifyReadme(
 		  }
 		| undefined;
 
-	if (args.heroTitle) {
-		const heroDarkAbs = resolveContainedPath(
-			ctx.workspaceRoot,
-			path.join(args.outputDir, "hero-dark.png"),
-		);
-		const heroLightAbs = resolveContainedPath(
-			ctx.workspaceRoot,
-			path.join(args.outputDir, "hero-light.png"),
-		);
-		const heroSidecarAbs = resolveContainedPath(
-			ctx.workspaceRoot,
-			path.join(args.outputDir, "hero.shotspec.json"),
-		);
+	if (args.heroTitle && plannedHero) {
+		const { heroDarkAbs, heroLightAbs, heroSidecarAbs } = plannedHero;
 
 		const [heroDark, heroLight] = await Promise.all([
 			renderHeroBanner({
