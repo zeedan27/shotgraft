@@ -339,4 +339,49 @@ describe("Stdio MCP Server (5 G01-G16 Tools)", () => {
 		)[0]?.text;
 		expect(beautifyOutEscapeText).toContain("PATH_CONTAINMENT_ERROR");
 	});
+
+	it("returns clean workspace-relative paths when workspaceRoot traverses a symlink", async () => {
+		const realDir = path.join(tmpDir, "real-ws");
+		const linkDir = path.join(tmpDir, "link-ws");
+		fs.mkdirSync(realDir, { recursive: true });
+		fs.symlinkSync(
+			realDir,
+			linkDir,
+			process.platform === "win32" ? "junction" : "dir",
+		);
+
+		const server = createShotgraftMcpServer({ workspaceRoot: linkDir });
+		const [clientTransport, serverTransport] =
+			InMemoryTransport.createLinkedPair();
+		const symlinkClient = new Client({
+			name: "shotgraft-symlink-test",
+			version: "0.1.0",
+		});
+		await Promise.all([
+			server.connect(serverTransport),
+			symlinkClient.connect(clientTransport),
+		]);
+
+		try {
+			const res = await symlinkClient.callTool({
+				name: "create_hero_banner",
+				arguments: {
+					title: "Symlink Workspace",
+					outputPath: "hero.png",
+				},
+			});
+			expect(res.isError).not.toBe(true);
+			const text = (res.content as Array<{ type: string; text: string }>)[0]
+				?.text;
+			const parsed = JSON.parse(text ?? "{}") as {
+				outputPath: string;
+				sidecarPath: string;
+			};
+			expect(parsed.outputPath).toBe("hero.png");
+			expect(parsed.sidecarPath).toBe("hero.shotspec.json");
+		} finally {
+			await symlinkClient.close();
+			await server.close();
+		}
+	});
 });

@@ -46,3 +46,14 @@
 - **Context:** Building both the headless rendering engine/CLI/MCP and a full React Visual Web Studio (`shotgraft studio`) in Cycle 1 risks scope bloat before the core `ShotSpec` renderer is proven.
 - **Decision:** Ship Cycle 1 as a single `shotgraft` ESM package mirroring `apigraft`'s toolchain (`pnpm`, TypeScript 5.x, Node `>= 22.13.0`, Zod v4, Biome, Vitest, `tsup`, Commander, `@modelcontextprotocol/sdk`, 8-client `install`) and defer the Visual Web Studio (`shotgraft studio` + static Vercel/GitHub Pages app) to Cycle 2 (`Backlog B-001`), while ensuring `buildSceneSvg` emits browser-portable SVG strings ready for Cycle 2 reuse.
 - **Consequences:** Focused Cycle 1 delivery with zero UI rework in Cycle 2.
+
+## ADR-007: Accepted Gitleaks Fingerprint Waiver for Historical Synthetic Test Fixture
+
+- **Status:** Accepted (User-approved 2026-12-16 during Phase 5 Stage 5B Gate 2)
+- **Owner:** `zeedan27`
+- **Expiry / Revisit Trigger:** Permanent for historical commit `f26606dd0a9e0810f0d4dcd074ca72f8c612f317` unless git history is intentionally rewritten; working-tree test fixture refactored to dynamic concatenation so no new commits trigger `gitleaks`.
+- **Context:** `gitleaks detect --source . --verbose` flagged 2 `generic-api-key` findings on synthetic redaction test data (`sk-1234567890abcdef1234`) committed in `f26606dd0a9e0810f0d4dcd074ca72f8c612f317` (`tests/contracts.test.ts:270` and `:301`).
+- **Decision:** Suppress only those 2 exact historical commit fingerprints in `.gitleaksignore` and refactor `tests/contracts.test.ts` to construct the synthetic test token dynamically.
+- **Fingerprints:**
+  - `f26606dd0a9e0810f0d4dcd074ca72f8c612f317:tests/contracts.test.ts:generic-api-key:270`
+  - `f26606dd0a9e0810f0d4dcd074ca72f8c612f317:tests/contracts.test.ts:generic-api-key:301`

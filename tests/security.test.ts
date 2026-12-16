@@ -172,6 +172,8 @@ describe("input-guard", () => {
 			'<svg><style>@import "https://evil.com/a.css";</style></svg>',
 			'<svg><animate attributeName="href" to="https://evil.com/x.png"/></svg>',
 			'<svg><a href="javascript:alert(1)"><rect/></a></svg>',
+			'<svg xmlns="http://www.w3.org/2000/svg"><animate id="a>b" attributeName="href" to="data:image/svg+xml,evil"/></svg>',
+			'<svg xmlns="http://www.w3.org/2000/svg"><style>@im\\port "//evil.com/x.css";</style></svg>',
 		]) {
 			expectErrorCode(
 				() => sanitizeSvgContent(evil),

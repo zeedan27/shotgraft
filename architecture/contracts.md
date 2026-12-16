@@ -31,7 +31,7 @@
 | `PIXEL_LIMIT_EXCEEDED`      | `3`       | Input `> 25 MB`, `> 64 MP`, or output `> 4096×4096`         |
 
 - **JSON Envelope:** `{ ok: true, data }` | `{ ok: false, error: { code, message, details? } }`.
-- **Logging Boundary:** `logStderr(level, event, fields?, sink?)` writes single-line JSON exclusively to `stderr` (never `stdout`), gated by `SHOTGRAFT_LOG_LEVEL` (`"error" | "warn" | "info" | "debug"`, default `"warn"`), and redacts home-directory paths (`USERPROFILE`/`HOME`) and secret-like tokens (`sk-`, `ghp_`, `Bearer ...`).
+- **Logging Boundary:** `logStderr(level, event, fields?, sink?)` writes single-line JSON exclusively to `stderr` (never `stdout`), gated by `SHOTGRAFT_LOG_LEVEL` (`"error" | "warn" | "info" | "debug"`, default `"warn"`), and redacts home-directory paths (`USERPROFILE`/`HOME`), secret-like tokens (`sk-`, `ghp_`, `gho_`, `Bearer ...`), and query-string secrets (`token`, `api_key`, `apikey`, `secret`, `password`, `access_token`).
 
 ---
 

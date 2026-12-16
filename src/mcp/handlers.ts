@@ -66,7 +66,13 @@ function deriveSidecarRelPath(outputPath: string): string {
 }
 
 function toPosixRelative(workspaceRoot: string, absPath: string): string {
-	return path.relative(workspaceRoot, absPath).split(path.sep).join("/");
+	let canonicalRoot = path.resolve(workspaceRoot);
+	try {
+		canonicalRoot = fs.realpathSync(canonicalRoot);
+	} catch {
+		// Fallback to resolved root if workspaceRoot cannot be canonicalized
+	}
+	return path.relative(canonicalRoot, absPath).split(path.sep).join("/");
 }
 
 interface ResolvedOutputTargets {

@@ -25,8 +25,7 @@ const DANGEROUS_SVG_PATTERNS: readonly { pattern: RegExp; reason: string }[] = [
 		reason: "external or non-fragment url() references are blocked",
 	},
 	{
-		pattern:
-			/<(?:animate|set)\b[^>]*\battributeName\s*=\s*["'](?:xlink:)?href["']/i,
+		pattern: /\battributeName\s*=\s*["']?\s*(?:xlink:)?href\b/i,
 		reason: "SMIL href animation is blocked",
 	},
 ];
@@ -50,7 +49,8 @@ function decodeSvgForInspection(svgText: string): string {
 			return Number.isFinite(code) && code > 0 && code <= 0x10ffff
 				? String.fromCodePoint(code)
 				: "";
-		});
+		})
+		.replace(/\\([^\r\n\f0-9a-fA-F])/g, "$1");
 }
 
 function hasSvgRootElement(svgText: string): boolean {

@@ -113,6 +113,10 @@ export function redactSensitiveText(text: string): string {
 	for (const pattern of SECRET_TOKEN_PATTERNS) {
 		result = result.replace(pattern, "[REDACTED]");
 	}
+	result = result.replace(
+		/([?&](?:token|api_?key|secret|password|access_token)=)([^&\s"']+)/gi,
+		"$1[REDACTED]",
+	);
 
 	const home = os.homedir();
 	if (home && home.length > 1) {

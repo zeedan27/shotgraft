@@ -25,7 +25,7 @@
 - **Size Ceiling:** `MAX_INPUT_FILE_BYTES = 25 * 1024 * 1024` (`25 MB`). Exceeding this throws `ShotgraftError("PIXEL_LIMIT_EXCEEDED")` (exit `3`).
 - **External Resource & SVG Sanitization (`EXTERNAL_RESOURCE_BLOCKED`, exit `3`):**
   - `assertNoExternalResources(value)` blocks `http://`, `https://`, `ftp://`, `file://`.
-  - `sanitizeSvgContent(svgText)` requires an `<svg` root element (otherwise `UNSUPPORTED_FORMAT`, exit `2`) and rejects `<!DOCTYPE`, `<!ENTITY`, `<script`, `<foreignObject`, `on*=` event attributes, `javascript:` URIs, and external `href` / `xlink:href` / `url(...)` references.
+  - `sanitizeSvgContent(svgText)` requires an `<svg` root element (otherwise `UNSUPPORTED_FORMAT`, exit `2`), decodes XML numeric entities, CSS hex escapes, and non-hex CSS character escapes (`\([^\r\n\f0-9a-fA-F])`) before inspection, and rejects `<!DOCTYPE`, `<!ENTITY`, `<script`, `<foreignObject`, `on*=` event attributes, `javascript:` URIs, `@import`, `attributeName` targeting `href`/`xlink:href` (even when preceded by quoted attributes containing `>`), and external `href` / `xlink:href` / `url(...)` references.
 - **XML Escaping:** `escapeXml(text)` deterministically escapes `&`, `<`, `>`, `"`, and `'`.
 
 ---

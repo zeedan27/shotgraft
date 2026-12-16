@@ -25,6 +25,6 @@
 
 - **Server Name Guard:** Rejects control characters (`[\x00-\x1f\x7f]`), `FORBIDDEN_NAMES` (`__proto__`, `constructor`, `prototype`, `toString`, `valueOf`, case-insensitive), and any string not matching `SERVER_NAME_REGEX` (`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`) with `ShotgraftError("VALIDATION_ERROR")` (exit `2`).
 - **Command & Args Guard:** Rejects empty/whitespace-only `command`, `command.length > 256`, and control characters (`[\x00-\x1f\x7f]`) in `command` or any `args` element with `VALIDATION_ERROR`.
-- **TOML Injection & Escaping:** `escapeTomlString()` escapes `\` → `\\` and `"` → `\"` after control-char rejection; section matching normalizes table headers while preserving sibling tables, subtables, comments (`# ...`), and blank lines.
+- **TOML Injection & Escaping:** `escapeTomlString()` escapes `\` → `\\` and `"` → `\"` after control-char rejection; section matching and `hasConflictingTomlKey()` parse quoted TOML key segments identically to table headers while preserving sibling tables, subtables, comments (`# ...`), and blank lines.
 - **Backup & Atomic Write:** Before mutating an existing config file, writes `<configPath>.bak` containing the exact prior bytes via `writeFileAtomic()`, then writes `<configPath>` via `writeFileAtomic()`.
 - **Fail-Closed & Dry Run:** Malformed existing JSON, non-object JSON roots, or directory targets fail with `ShotgraftError("INSTALL_ERROR")` (exit `1`) without touching disk. `--dry-run` returns `{ changed, preview }` without creating directories, `.bak` files, or config files.

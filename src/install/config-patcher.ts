@@ -240,17 +240,11 @@ function isTomlTableBoundary(line: string): boolean {
 	return cleaned.startsWith("[");
 }
 
-function parseTomlHeader(line: string): string[] | null {
-	const cleaned = stripTomlComment(line).trim();
-	if (
-		cleaned.length < 3 ||
-		!cleaned.startsWith("[") ||
-		!cleaned.endsWith("]") ||
-		cleaned.startsWith("[[")
-	) {
+function parseTomlKeyPath(raw: string): string[] | null {
+	const inner = raw.trim();
+	if (inner.length === 0) {
 		return null;
 	}
-	const inner = cleaned.slice(1, -1).trim();
 	const segments: string[] = [];
 	let current = "";
 	let inDouble = false;
@@ -301,6 +295,19 @@ function parseTomlHeader(line: string): string[] | null {
 	}
 	segments.push(last);
 	return segments;
+}
+
+function parseTomlHeader(line: string): string[] | null {
+	const cleaned = stripTomlComment(line).trim();
+	if (
+		cleaned.length < 3 ||
+		!cleaned.startsWith("[") ||
+		!cleaned.endsWith("]") ||
+		cleaned.startsWith("[[")
+	) {
+		return null;
+	}
+	return parseTomlKeyPath(cleaned.slice(1, -1));
 }
 
 function parseTomlStringToken(
@@ -427,19 +434,18 @@ function hasConflictingTomlKey(
 		const eqIdx = cleaned.indexOf("=");
 		if (eqIdx <= 0) continue;
 		const lhs = cleaned.slice(0, eqIdx).trim();
-		const normalizedLhs = lhs.replace(/\s*\.\s*/g, ".");
+		const segments = parseTomlKeyPath(lhs);
+		if (segments === null) continue;
 		if (activeTable.length === 0) {
 			if (
-				normalizedLhs === `${rootKey}.${serverName}` ||
-				normalizedLhs.startsWith(`${rootKey}.${serverName}.`)
+				segments.length >= 2 &&
+				segments[0] === rootKey &&
+				segments[1] === serverName
 			) {
 				return true;
 			}
 		} else if (activeTable.length === 1 && activeTable[0] === rootKey) {
-			if (
-				normalizedLhs === serverName ||
-				normalizedLhs.startsWith(`${serverName}.`)
-			) {
+			if (segments.length >= 1 && segments[0] === serverName) {
 				return true;
 			}
 		}

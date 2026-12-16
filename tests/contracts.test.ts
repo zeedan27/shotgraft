@@ -262,12 +262,13 @@ describe("Error envelopes & stderr logger", () => {
 		expect(ERROR_EXIT_CODES.INSTALL_ERROR).toBe(1);
 
 		const home = os.homedir();
+		const fakeSk = ["sk", "1234567890abcdef1234"].join("-");
 		const err = new ShotgraftError(
 			"VALIDATION_ERROR",
 			`bad input at ${home}/secret`,
 			{
 				field: "numOctaves",
-				token: "sk-1234567890abcdef1234",
+				token: fakeSk,
 			},
 		);
 		expect(err.exitCode).toBe(2);
@@ -285,6 +286,7 @@ describe("Error envelopes & stderr logger", () => {
 	it("writes level-gated redacted JSON lines to stderr sink and protects metadata", () => {
 		const lines: string[] = [];
 		const home = os.homedir();
+		const fakeSk = ["sk", "1234567890abcdef1234"].join("-");
 		const prevLevel = process.env.SHOTGRAFT_LOG_LEVEL;
 		process.env.SHOTGRAFT_LOG_LEVEL = "warn";
 		try {
@@ -298,9 +300,11 @@ describe("Error envelopes & stderr logger", () => {
 					level: "info",
 					event: "spoofed",
 					path: `${home}/secret/file.png`,
-					token: "sk-1234567890abcdef1234",
+					token: fakeSk,
 					gh: "ghp_1234567890abcdef1234",
 					auth: "Bearer super_secret_token_value",
+					query:
+						"https://example.com/cb?api_key=my_secret_value&token=abc123456",
 					cause: new Error(`boom at ${home}/raw.png`),
 				},
 				(chunk) => lines.push(chunk),
@@ -321,6 +325,7 @@ describe("Error envelopes & stderr logger", () => {
 			token: string;
 			gh: string;
 			auth: string;
+			query: string;
 			cause: { name: string; message: string };
 		};
 		expect(record.level).toBe("error");
@@ -330,6 +335,9 @@ describe("Error envelopes & stderr logger", () => {
 		expect(record.token).toBe("[REDACTED]");
 		expect(record.gh).toBe("[REDACTED]");
 		expect(record.auth).toBe("[REDACTED]");
+		expect(record.query).toBe(
+			"https://example.com/cb?api_key=[REDACTED]&token=[REDACTED]",
+		);
 		expect(record.cause).toEqual({
 			name: "Error",
 			message: "boom at ~/raw.png",

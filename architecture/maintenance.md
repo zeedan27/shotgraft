@@ -17,7 +17,7 @@
 
 - **Stdio Transport & Structured Logs:**
   - `shotgraft mcp` reserves `stdout` strictly for MCP JSON-RPC 2.0 frames.
-  - Structured JSON logs (`ts`, `level`, `event`, redacted metadata) write exclusively to `stderr`, controlled by `SHOTGRAFT_LOG_LEVEL` (`debug | info | warn | error`, default `info`).
+  - Structured JSON logs (`ts`, `level`, `event`, redacted metadata) write exclusively to `stderr`, controlled by `SHOTGRAFT_LOG_LEVEL` (`debug | info | warn | error`, default `warn`).
   - `redactSensitiveText()` scrubs `os.homedir()`, bearer/API key tokens, and query-string secrets before emitting `stderr` logs or `ShotgraftError` envelopes.
 - **CLI Exit Code & Error Triage:**
   - `0`: Success.
@@ -56,7 +56,7 @@
 3. Run `gitleaks detect --source . --verbose` (`0` leaks across working tree and git history).
 4. Run `pnpm audit --audit-level=moderate` (`0` unaddressed High/Critical vulnerabilities).
 5. Run `npm pack --dry-run` (and isolated temp-dir `npm pack` extraction test) confirming tarball ships only `dist/`, `assets/fonts/`, `skills/shotgraft/SKILL.md`, `README.md`, and `package.json`.
-6. Run compiled `dist/cli.js` positive + negative smoke checks (`presets`, `render`, `hero`, `install --client all --dry-run`, `../escape.png`, `https://example.com/a.png`, missing file) and live `apigraft grade --stdio "node dist/cli.js mcp"` (`100 / 100 A+`, `5` tools, `<= 3,000` tokens).
+6. Run compiled `dist/cli.js` positive + negative smoke checks (`presets`, `render`, `hero`, `install --client all --dry-run`, `../escape.png`, `https://example.com/a.png`, missing file) and live `apigraft grade --stdio node --stdio-arg dist/cli.js --stdio-arg mcp --min-score 100` (`100 / 100 A+`, `5` tools, `<= 3,000` tokens).
 
 ### Deploy Rule Execution
 

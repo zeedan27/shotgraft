@@ -456,4 +456,30 @@ describe("8-client MCP installer (Slice 9)", () => {
 		expect(protoParsed.ok).toBe(false);
 		expect(protoParsed.error?.code).toBe("VALIDATION_ERROR");
 	});
+
+	it("rejects quoted TOML key collisions without emitting duplicate tables", async () => {
+		const homeDir = makeTempHome();
+		const codexPath = getClientDescriptor("codex").resolvePath({
+			homeDir,
+			platform: "linux",
+		});
+		fs.mkdirSync(path.dirname(codexPath), { recursive: true });
+
+		for (const conflictingToml of [
+			'[mcp_servers]\n"shotgraft" = { command = "npx" }\n',
+			'"mcp_servers"."shotgraft" = { command = "npx" }\n',
+		]) {
+			fs.writeFileSync(codexPath, conflictingToml, "utf8");
+			await expect(
+				installMcpClient({
+					client: "codex",
+					pathEnv: { homeDir, platform: "linux" },
+				}),
+			).rejects.toMatchObject({
+				code: "INSTALL_ERROR",
+				exitCode: 1,
+			});
+			expect(fs.readFileSync(codexPath, "utf8")).toBe(conflictingToml);
+		}
+	});
 });
