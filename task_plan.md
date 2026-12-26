@@ -310,3 +310,9 @@
 ### Stage 5C — Release Execution & Handoff (Only After Explicit User Approval)
 
 - [x] Verify Deploy Rule prerequisites (`git status` clean, `.gitignore` + `package.json` `files` verified, committed code only), create public GitHub repo `zeedan27/shotgraft`, push `main` (`6cd8dd2`), verify green CI (`49852317768`), update `Target Acceptance` in `progress.md` and `AGENTS.md` (`npm publish` deferred pending user `npm login`), and recommend `/learn` to persist project learnings.
+
+---
+
+## Post-Launch Continuation — Track B (Fast-Path Anneal)
+
+- [x] **Native-Resolution 3D Perspective Warp (`e087c14`):** Eliminated the `560px` downscale/upscale blur in `src/renderer/pipeline.ts` (`warpW = Math.min(outWidth, 1600)`, hybrid `sharp` foreground path `isHybridSlotPath`) and optimized `src/engine/homography.ts` (`lanczos2`/`lanczos3` `1024`-bin LUTs, incremental scanline homography, `supersample === 1` exact 2D prefix-sum opaque fast path). Verified via TDD regression tests (`tests/renderer.test.ts`, `tests/engine.test.ts`), visual `1600×900` `tilt-left` capture (`~358 ms` warm 3D, `~120 ms` warm 2D), adversarial review (`2f009699`), `pnpm run check` (`89/89`), and green CI run `51958641395`.
