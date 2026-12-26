@@ -406,3 +406,16 @@ Verified installed locally in `C:\Users\Zeedan\.gemini\config\skills` and `C:\Us
 | Dependency Security Audit (`pnpm audit`)     | `PASS`         | `VERIFIED` (`pnpm audit --prod` in run `49852317768`) |
 | GitHub Release (`zeedan27/shotgraft` `main`) | `PASS`         | `VERIFIED` (`https://github.com/zeedan27/shotgraft`)  |
 | npm Registry Publish (`shotgraft@0.1.0`)     | `PASS` (pack)  | `NOT PERFORMED (deferred — npm CLI not logged in)`    |
+
+---
+
+## Cycle 1 — Track B (Fast-Path Anneal): Native-Resolution 3D Perspective Warp (2026-12-26)
+
+- **Symptom:** Tilted 3D mockups (`tilt-left`, `tilt-right`, `isometric-float`) blurred fine UI text and `2px`/`4px` borders when used from downstream projects (`SkillVerify`).
+- **Root Cause:** `src/renderer/pipeline.ts` clamped foreground rasterization to `warpW = Math.min(outWidth, 560)` before `warpHomography` and upscaled nearly `3×` back to `1600×900` to stay under the `500 ms` CPU budget; `src/engine/homography.ts` ran per-pixel LUT normalization and premultiplied-alpha math even on fully opaque interior pixels (`~2,983 ms` at `1600×900`).
+- **Fix & Seam Regression Tests:**
+  - `src/engine/homography.ts`: Added `kernel?: "lanczos3" | "lanczos2"` (default `"lanczos3"`), precomputed normalized `1024`-bin weight tables, incremental scanline homography, and an `O(w * h)` 2D prefix-sum opaque-neighborhood mask (computed only when `supersample === 1`) dispatching fully opaque interior footprints to an unrolled alpha-free fast path.
+  - `src/renderer/pipeline.ts`: Raised `warpW` to `Math.min(outWidth, 1600)`, wired the hybrid `sharp` transparent foreground path (`isHybridSlotPath`) for 3D renders `<= 1600px`, switched to `{ supersample: 1, kernel: "lanczos2" }` for `warpW >= 1000`, and skipped post-warp resizing when `warped.width === outWidth && warped.height === outHeight`.
+  - Regression tests added in `tests/renderer.test.ts` (crisp `2px` black horizontal/vertical lines under `tilt-left` at `1600×900`, `minLum <= 35`) and `tests/engine.test.ts` (`lanczos2` + `supersample: 1` edge sharpness).
+  - Updated SOPs: [architecture/engine.md](file:///d:/Projects/shotgraft/architecture/engine.md), [architecture/renderer.md](file:///d:/Projects/shotgraft/architecture/renderer.md).
+- **Verification:** `pnpm run check` passed (`biome check .` `68` files, `tsc --noEmit`, `tsup`, `vitest run` `10/10` files, `89/89` tests); visual inspection of synthetic Neo-Brutalist `1600×900` `tilt-left` capture confirmed crisp `2px` borders and `14px` mono text; adversarial reviewer (`2f009699`) findings (1 `HIGH` dead 3D hybrid branch, 1 `MEDIUM` integral-image allocation on `supersample: 2`, 2 `LOW`) all fixed and re-verified.

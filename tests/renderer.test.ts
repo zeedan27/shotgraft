@@ -397,4 +397,56 @@ describe("Core Headless Rendering Pipeline", () => {
 			"PIXEL_LIMIT_EXCEEDED",
 		);
 	});
+
+	it("preserves crisp 2px high-contrast black borders under tilt-left at 1600x900 without 560px downscale blur", async () => {
+		const cardSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720">
+			<rect width="1280" height="720" fill="#ffffff"/>
+			<rect x="639" y="100" width="2" height="520" fill="#000000"/>
+			<rect x="240" y="359" width="800" height="2" fill="#000000"/>
+		</svg>`;
+		const cardPng = await sharp(Buffer.from(cardSvg)).png().toBuffer();
+
+		const res = await renderMockup(cardPng, {
+			canvas: { preset: "readme-preview", pixelRatio: 1, padding: 64 },
+			frame: { style: "none", cornerRadius: 0 },
+			background: { preset: "obsidian-matte" },
+			perspective: { preset: "tilt-left" },
+			shadow: { preset: "none" },
+		});
+
+		const { data, info } = await sharp(res.pngBuffer)
+			.ensureAlpha()
+			.raw()
+			.toBuffer({ resolveWithObject: true });
+
+		// Scan a horizontal band across the interior center to find the warped 2px vertical black line
+		const midY = Math.floor(info.height / 2);
+		let minVertLum = 255;
+		for (let x = 600; x <= 960; x++) {
+			const idx = (midY * info.width + x) * 4;
+			const lum =
+				((data[idx] ?? 255) + (data[idx + 1] ?? 255) + (data[idx + 2] ?? 255)) /
+				3;
+			if (lum < minVertLum) minVertLum = lum;
+		}
+		expect(
+			minVertLum,
+			`warped 2px vertical black line should stay crisp dark (got minLum=${minVertLum.toFixed(1)})`,
+		).toBeLessThanOrEqual(35);
+
+		// Scan a vertical band across the interior center to find the warped 2px horizontal black line
+		const midX = Math.floor(info.width / 2);
+		let minHorizLum = 255;
+		for (let y = 320; y <= 580; y++) {
+			const idx = (y * info.width + midX) * 4;
+			const lum =
+				((data[idx] ?? 255) + (data[idx + 1] ?? 255) + (data[idx + 2] ?? 255)) /
+				3;
+			if (lum < minHorizLum) minHorizLum = lum;
+		}
+		expect(
+			minHorizLum,
+			`warped 2px horizontal black line should stay crisp dark (got minLum=${minHorizLum.toFixed(1)})`,
+		).toBeLessThanOrEqual(35);
+	});
 });

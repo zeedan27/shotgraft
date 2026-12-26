@@ -31,6 +31,7 @@ export const PERSPECTIVE_QUADS: Record<
 
 export interface WarpHomographyOptions {
 	supersample?: 1 | 2;
+	kernel?: "lanczos3" | "lanczos2";
 }
 
 export interface WarpHomographyResult {
@@ -40,27 +41,62 @@ export interface WarpHomographyResult {
 }
 
 const LANCZOS_A = 3;
-const LUT_SIZE = 4096;
-const LUT_SCALE = LUT_SIZE / LANCZOS_A;
+const WEIGHT_BINS = 1024;
 const INV_255 = 1 / 255;
 
-function buildLanczosLut(): Float32Array {
-	const lut = new Float32Array(LUT_SIZE + 1);
-	lut[0] = 1;
-	for (let i = 1; i <= LUT_SIZE; i++) {
-		const x = (i / LUT_SIZE) * LANCZOS_A;
-		if (x >= LANCZOS_A) {
-			lut[i] = 0;
-		} else {
-			const piX = Math.PI * x;
-			const piXOverA = piX / LANCZOS_A;
-			lut[i] = (Math.sin(piX) / piX) * (Math.sin(piXOverA) / piXOverA);
-		}
-	}
-	return lut;
+function lanczosValue(x: number, a: number): number {
+	const absX = x < 0 ? -x : x;
+	if (absX === 0) return 1;
+	if (absX >= a) return 0;
+	const piX = Math.PI * absX;
+	const piXOverA = piX / a;
+	return (Math.sin(piX) / piX) * (Math.sin(piXOverA) / piXOverA);
 }
 
-const LANCZOS_LUT = buildLanczosLut();
+function buildNormalizedLanczos3Table(): Float32Array {
+	const table = new Float32Array((WEIGHT_BINS + 1) * 6);
+	for (let b = 0; b <= WEIGHT_BINS; b++) {
+		const f = b / WEIGHT_BINS;
+		const w0 = lanczosValue(f + 2, 3);
+		const w1 = lanczosValue(f + 1, 3);
+		const w2 = lanczosValue(f, 3);
+		const w3 = lanczosValue(f - 1, 3);
+		const w4 = lanczosValue(f - 2, 3);
+		const w5 = lanczosValue(f - 3, 3);
+		const sum = w0 + w1 + w2 + w3 + w4 + w5;
+		const inv = sum !== 0 ? 1 / sum : 1;
+		const o = b * 6;
+		table[o] = w0 * inv;
+		table[o + 1] = w1 * inv;
+		table[o + 2] = w2 * inv;
+		table[o + 3] = w3 * inv;
+		table[o + 4] = w4 * inv;
+		table[o + 5] = w5 * inv;
+	}
+	return table;
+}
+
+function buildNormalizedLanczos2Table(): Float32Array {
+	const table = new Float32Array((WEIGHT_BINS + 1) * 4);
+	for (let b = 0; b <= WEIGHT_BINS; b++) {
+		const f = b / WEIGHT_BINS;
+		const w0 = lanczosValue(f + 1, 2);
+		const w1 = lanczosValue(f, 2);
+		const w2 = lanczosValue(f - 1, 2);
+		const w3 = lanczosValue(f - 2, 2);
+		const sum = w0 + w1 + w2 + w3;
+		const inv = sum !== 0 ? 1 / sum : 1;
+		const o = b * 4;
+		table[o] = w0 * inv;
+		table[o + 1] = w1 * inv;
+		table[o + 2] = w2 * inv;
+		table[o + 3] = w3 * inv;
+	}
+	return table;
+}
+
+const LANCZOS3_WEIGHTS = buildNormalizedLanczos3Table();
+const LANCZOS2_WEIGHTS = buildNormalizedLanczos2Table();
 
 /**
  * Solves 8x8 linear system A * x = b via Gaussian elimination with partial pivoting
@@ -151,19 +187,50 @@ export function solveInverseHomographyMatrix(
 	return h;
 }
 
-function lookupLanczos(distance: number): number {
-	const absD = distance < 0 ? -distance : distance;
-	if (absD >= LANCZOS_A) return 0;
-	const idx = Math.min(LUT_SIZE, (absD * LUT_SCALE + 0.5) | 0);
-	return LANCZOS_LUT[idx] ?? 0;
+function buildNonOpaqueIntegral(
+	src: Uint8Array,
+	width: number,
+	height: number,
+): Int32Array {
+	const stride = width + 1;
+	const integral = new Int32Array((height + 1) * stride);
+	for (let y = 0; y < height; y++) {
+		let rowSum = 0;
+		const srcRow = y * width * 4;
+		const prevRow = y * stride;
+		const currRow = (y + 1) * stride;
+		for (let x = 0; x < width; x++) {
+			if (src[srcRow + x * 4 + 3] !== 255) {
+				rowSum++;
+			}
+			integral[currRow + x + 1] = (integral[prevRow + x + 1] ?? 0) + rowSum;
+		}
+	}
+	return integral;
 }
 
-function sampleLanczos3PremultipliedInto(
-	src: Buffer | Uint8Array,
+function isRectAllOpaque(
+	integral: Int32Array,
+	stride: number,
+	x0: number,
+	y0: number,
+	x1: number,
+	y1: number,
+): boolean {
+	const br = integral[(y1 + 1) * stride + (x1 + 1)] ?? 0;
+	const bl = integral[(y1 + 1) * stride + x0] ?? 0;
+	const tr = integral[y0 * stride + (x1 + 1)] ?? 0;
+	const tl = integral[y0 * stride + x0] ?? 0;
+	return br - bl - tr + tl === 0;
+}
+
+function samplePremultipliedInto(
+	src: Uint8Array,
 	width: number,
 	height: number,
 	sx: number,
 	sy: number,
+	isLanczos2: boolean,
 	outSample: Float64Array,
 ): boolean {
 	if (sx < -0.5 || sx > width - 0.5 || sy < -0.5 || sy > height - 0.5) {
@@ -175,161 +242,35 @@ function sampleLanczos3PremultipliedInto(
 	const fx = sx - ix0;
 	const fy = sy - iy0;
 
-	const wx0 = lookupLanczos(fx + 2);
-	const wx1 = lookupLanczos(fx + 1);
-	const wx2 = lookupLanczos(fx);
-	const wx3 = lookupLanczos(fx - 1);
-	const wx4 = lookupLanczos(fx - 2);
-	const wx5 = lookupLanczos(fx - 3);
-	const sumWx = wx0 + wx1 + wx2 + wx3 + wx4 + wx5;
-	const invWx = sumWx !== 0 ? 1 / sumWx : 1;
-	const nwx0 = wx0 * invWx;
-	const nwx1 = wx1 * invWx;
-	const nwx2 = wx2 * invWx;
-	const nwx3 = wx3 * invWx;
-	const nwx4 = wx4 * invWx;
-	const nwx5 = wx5 * invWx;
-
-	const wy0 = lookupLanczos(fy + 2);
-	const wy1 = lookupLanczos(fy + 1);
-	const wy2 = lookupLanczos(fy);
-	const wy3 = lookupLanczos(fy - 1);
-	const wy4 = lookupLanczos(fy - 2);
-	const wy5 = lookupLanczos(fy - 3);
-	const sumWy = wy0 + wy1 + wy2 + wy3 + wy4 + wy5;
-	const invWy = sumWy !== 0 ? 1 / sumWy : 1;
-	const nwy0 = wy0 * invWy;
-	const nwy1 = wy1 * invWy;
-	const nwy2 = wy2 * invWy;
-	const nwy3 = wy3 * invWy;
-	const nwy4 = wy4 * invWy;
-	const nwy5 = wy5 * invWy;
+	const taps = isLanczos2 ? 4 : 6;
+	const offsetBase = isLanczos2 ? -1 : -2;
+	const weights = isLanczos2 ? LANCZOS2_WEIGHTS : LANCZOS3_WEIGHTS;
+	const ox = ((fx * WEIGHT_BINS + 0.5) | 0) * taps;
+	const oy = ((fy * WEIGHT_BINS + 0.5) | 0) * taps;
 
 	let accR = 0;
 	let accG = 0;
 	let accB = 0;
 	let accA = 0;
 
-	if (ix0 >= 2 && ix0 <= width - 4 && iy0 >= 2 && iy0 <= height - 4) {
-		const baseX = (ix0 - 2) * 4;
-		const rowStride = width * 4;
-		const row0 = (iy0 - 2) * rowStride + baseX;
-		for (let ky = 0; ky < 6; ky++) {
-			const wY =
-				ky === 0
-					? nwy0
-					: ky === 1
-						? nwy1
-						: ky === 2
-							? nwy2
-							: ky === 3
-								? nwy3
-								: ky === 4
-									? nwy4
-									: nwy5;
-			if (wY === 0) continue;
-			const rb = row0 + ky * rowStride;
-			let rowR = 0;
-			let rowG = 0;
-			let rowB = 0;
-			let rowA = 0;
-
-			let a = src[rb + 3] ?? 0;
-			if (a !== 0) {
-				const aw = a * INV_255 * nwx0;
-				rowR += (src[rb] ?? 0) * aw;
-				rowG += (src[rb + 1] ?? 0) * aw;
-				rowB += (src[rb + 2] ?? 0) * aw;
-				rowA += aw;
-			}
-			a = src[rb + 7] ?? 0;
-			if (a !== 0) {
-				const aw = a * INV_255 * nwx1;
-				rowR += (src[rb + 4] ?? 0) * aw;
-				rowG += (src[rb + 5] ?? 0) * aw;
-				rowB += (src[rb + 6] ?? 0) * aw;
-				rowA += aw;
-			}
-			a = src[rb + 11] ?? 0;
-			if (a !== 0) {
-				const aw = a * INV_255 * nwx2;
-				rowR += (src[rb + 8] ?? 0) * aw;
-				rowG += (src[rb + 9] ?? 0) * aw;
-				rowB += (src[rb + 10] ?? 0) * aw;
-				rowA += aw;
-			}
-			a = src[rb + 15] ?? 0;
-			if (a !== 0) {
-				const aw = a * INV_255 * nwx3;
-				rowR += (src[rb + 12] ?? 0) * aw;
-				rowG += (src[rb + 13] ?? 0) * aw;
-				rowB += (src[rb + 14] ?? 0) * aw;
-				rowA += aw;
-			}
-			a = src[rb + 19] ?? 0;
-			if (a !== 0) {
-				const aw = a * INV_255 * nwx4;
-				rowR += (src[rb + 16] ?? 0) * aw;
-				rowG += (src[rb + 17] ?? 0) * aw;
-				rowB += (src[rb + 18] ?? 0) * aw;
-				rowA += aw;
-			}
-			a = src[rb + 23] ?? 0;
-			if (a !== 0) {
-				const aw = a * INV_255 * nwx5;
-				rowR += (src[rb + 20] ?? 0) * aw;
-				rowG += (src[rb + 21] ?? 0) * aw;
-				rowB += (src[rb + 22] ?? 0) * aw;
-				rowA += aw;
-			}
-
-			accR += rowR * wY;
-			accG += rowG * wY;
-			accB += rowB * wY;
-			accA += rowA * wY;
-		}
-	} else {
-		for (let ky = 0; ky < 6; ky++) {
-			const wY =
-				ky === 0
-					? nwy0
-					: ky === 1
-						? nwy1
-						: ky === 2
-							? nwy2
-							: ky === 3
-								? nwy3
-								: ky === 4
-									? nwy4
-									: nwy5;
-			if (wY === 0) continue;
-			const py = Math.max(0, Math.min(height - 1, iy0 + ky - 2));
-			const rowOffset = py * width;
-			for (let kx = 0; kx < 6; kx++) {
-				const wX =
-					kx === 0
-						? nwx0
-						: kx === 1
-							? nwx1
-							: kx === 2
-								? nwx2
-								: kx === 3
-									? nwx3
-									: kx === 4
-										? nwx4
-										: nwx5;
-				const w = wY * wX;
-				if (w === 0) continue;
-				const px = Math.max(0, Math.min(width - 1, ix0 + kx - 2));
-				const idx = (rowOffset + px) * 4;
-				const rawA = src[idx + 3] ?? 0;
-				if (rawA === 0) continue;
-				const aw = rawA * INV_255 * w;
-				accR += (src[idx] ?? 0) * aw;
-				accG += (src[idx + 1] ?? 0) * aw;
-				accB += (src[idx + 2] ?? 0) * aw;
-				accA += aw;
-			}
+	for (let ky = 0; ky < taps; ky++) {
+		const wY = weights[oy + ky] ?? 0;
+		if (wY === 0) continue;
+		const py = Math.max(0, Math.min(height - 1, iy0 + ky + offsetBase));
+		const rowOffset = py * width;
+		for (let kx = 0; kx < taps; kx++) {
+			const wX = weights[ox + kx] ?? 0;
+			const w = wY * wX;
+			if (w === 0) continue;
+			const px = Math.max(0, Math.min(width - 1, ix0 + kx + offsetBase));
+			const idx = (rowOffset + px) * 4;
+			const rawA = src[idx + 3] ?? 0;
+			if (rawA === 0) continue;
+			const aw = rawA * INV_255 * w;
+			accR += (src[idx] ?? 0) * aw;
+			accG += (src[idx + 1] ?? 0) * aw;
+			accB += (src[idx + 2] ?? 0) * aw;
+			accA += aw;
 		}
 	}
 
@@ -377,6 +318,10 @@ export function warpHomography(
 	}
 
 	const supersample = options.supersample ?? 2;
+	const kernel = options.kernel ?? "lanczos3";
+	const isLanczos2 = kernel === "lanczos2";
+	const src =
+		rgbaBuffer instanceof Uint8Array ? rgbaBuffer : new Uint8Array(rgbaBuffer);
 	const srcCorners: [number, number][] = [
 		[0, 0],
 		[width - 1, 0],
@@ -422,7 +367,7 @@ export function warpHomography(
 	for (let y = 0; y < height; y++) {
 		const rowOffset = y * width * 4;
 		for (let x = 0; x < width; x++) {
-			if ((rgbaBuffer[rowOffset + x * 4 + 3] ?? 0) !== 0) {
+			if ((src[rowOffset + x * 4 + 3] ?? 0) !== 0) {
 				if (x < srcMinX) srcMinX = x;
 				if (x > srcMaxX) srcMaxX = x;
 				if (y < srcMinY) srcMinY = y;
@@ -436,14 +381,250 @@ export function warpHomography(
 		return { data: out, width, height };
 	}
 
-	const boundMinX = srcMinX - LANCZOS_A;
-	const boundMaxX = srcMaxX + LANCZOS_A;
-	const boundMinY = srcMinY - LANCZOS_A;
-	const boundMaxY = srcMaxY + LANCZOS_A;
+	const boundRadius = isLanczos2 ? 2 : LANCZOS_A;
+	const boundMinX = srcMinX - boundRadius;
+	const boundMaxX = srcMaxX + boundRadius;
+	const boundMinY = srcMinY - boundRadius;
+	const boundMaxY = srcMaxY + boundRadius;
 	const sampleBuf = new Float64Array(4);
+	const rowStride = width * 4;
 
-	const subOffsets = supersample === 2 ? [-0.25, 0.25] : [0];
-	const invSubCount = 1 / (subOffsets.length * subOffsets.length);
+	if (supersample === 1) {
+		const integralStride = width + 1;
+		const nonOpaqueIntegral = buildNonOpaqueIntegral(src, width, height);
+		const outView = new Uint8Array(out.buffer, out.byteOffset, out.byteLength);
+		const padLo = isLanczos2 ? 1 : 2;
+		const padHi = isLanczos2 ? 2 : 3;
+		const maxIx = width - 1 - padHi;
+		const maxIy = height - 1 - padHi;
+		const wTable = isLanczos2 ? LANCZOS2_WEIGHTS : LANCZOS3_WEIGHTS;
+
+		for (let y = yStart; y <= yEnd; y++) {
+			let u = h0 * xStart + h1 * y + h2;
+			let v = h3 * xStart + h4 * y + h5;
+			let d = h6 * xStart + h7 * y + h8;
+			const outRow = y * rowStride;
+
+			for (let x = xStart; x <= xEnd; x++) {
+				const denom = d;
+				const curU = u;
+				const curV = v;
+				u += h0;
+				v += h3;
+				d += h6;
+
+				if (denom > -1e-9 && denom < 1e-9) continue;
+				const invD = 1 / denom;
+				const sx = curU * invD;
+				const sy = curV * invD;
+				if (
+					sx < boundMinX ||
+					sx > boundMaxX ||
+					sy < boundMinY ||
+					sy > boundMaxY
+				) {
+					continue;
+				}
+
+				const ix = sx | 0;
+				const iy = sy | 0;
+				if (
+					sx >= padLo &&
+					sy >= padLo &&
+					ix >= padLo &&
+					iy >= padLo &&
+					ix <= maxIx &&
+					iy <= maxIy &&
+					isRectAllOpaque(
+						nonOpaqueIntegral,
+						integralStride,
+						ix - padLo,
+						iy - padLo,
+						ix + padHi,
+						iy + padHi,
+					)
+				) {
+					const outIdx = outRow + x * 4;
+					if (isLanczos2) {
+						const ox = (((sx - ix) * WEIGHT_BINS + 0.5) | 0) * 4;
+						const oy = (((sy - iy) * WEIGHT_BINS + 0.5) | 0) * 4;
+						const wx0 = wTable[ox] ?? 0;
+						const wx1 = wTable[ox + 1] ?? 0;
+						const wx2 = wTable[ox + 2] ?? 0;
+						const wx3 = wTable[ox + 3] ?? 0;
+						const wy0 = wTable[oy] ?? 0;
+						const wy1 = wTable[oy + 1] ?? 0;
+						const wy2 = wTable[oy + 2] ?? 0;
+						const wy3 = wTable[oy + 3] ?? 0;
+
+						const r0 = (iy - 1) * rowStride + (ix - 1) * 4;
+						const r1 = r0 + rowStride;
+						const r2 = r1 + rowStride;
+						const r3 = r2 + rowStride;
+
+						const accR =
+							((src[r0] ?? 0) * wx0 +
+								(src[r0 + 4] ?? 0) * wx1 +
+								(src[r0 + 8] ?? 0) * wx2 +
+								(src[r0 + 12] ?? 0) * wx3) *
+								wy0 +
+							((src[r1] ?? 0) * wx0 +
+								(src[r1 + 4] ?? 0) * wx1 +
+								(src[r1 + 8] ?? 0) * wx2 +
+								(src[r1 + 12] ?? 0) * wx3) *
+								wy1 +
+							((src[r2] ?? 0) * wx0 +
+								(src[r2 + 4] ?? 0) * wx1 +
+								(src[r2 + 8] ?? 0) * wx2 +
+								(src[r2 + 12] ?? 0) * wx3) *
+								wy2 +
+							((src[r3] ?? 0) * wx0 +
+								(src[r3 + 4] ?? 0) * wx1 +
+								(src[r3 + 8] ?? 0) * wx2 +
+								(src[r3 + 12] ?? 0) * wx3) *
+								wy3;
+
+						const accG =
+							((src[r0 + 1] ?? 0) * wx0 +
+								(src[r0 + 5] ?? 0) * wx1 +
+								(src[r0 + 9] ?? 0) * wx2 +
+								(src[r0 + 13] ?? 0) * wx3) *
+								wy0 +
+							((src[r1 + 1] ?? 0) * wx0 +
+								(src[r1 + 5] ?? 0) * wx1 +
+								(src[r1 + 9] ?? 0) * wx2 +
+								(src[r1 + 13] ?? 0) * wx3) *
+								wy1 +
+							((src[r2 + 1] ?? 0) * wx0 +
+								(src[r2 + 5] ?? 0) * wx1 +
+								(src[r2 + 9] ?? 0) * wx2 +
+								(src[r2 + 13] ?? 0) * wx3) *
+								wy2 +
+							((src[r3 + 1] ?? 0) * wx0 +
+								(src[r3 + 5] ?? 0) * wx1 +
+								(src[r3 + 9] ?? 0) * wx2 +
+								(src[r3 + 13] ?? 0) * wx3) *
+								wy3;
+
+						const accB =
+							((src[r0 + 2] ?? 0) * wx0 +
+								(src[r0 + 6] ?? 0) * wx1 +
+								(src[r0 + 10] ?? 0) * wx2 +
+								(src[r0 + 14] ?? 0) * wx3) *
+								wy0 +
+							((src[r1 + 2] ?? 0) * wx0 +
+								(src[r1 + 6] ?? 0) * wx1 +
+								(src[r1 + 10] ?? 0) * wx2 +
+								(src[r1 + 14] ?? 0) * wx3) *
+								wy1 +
+							((src[r2 + 2] ?? 0) * wx0 +
+								(src[r2 + 6] ?? 0) * wx1 +
+								(src[r2 + 10] ?? 0) * wx2 +
+								(src[r2 + 14] ?? 0) * wx3) *
+								wy2 +
+							((src[r3 + 2] ?? 0) * wx0 +
+								(src[r3 + 6] ?? 0) * wx1 +
+								(src[r3 + 10] ?? 0) * wx2 +
+								(src[r3 + 14] ?? 0) * wx3) *
+								wy3;
+
+						outView[outIdx] =
+							accR < 0 ? 0 : accR > 255 ? 255 : (accR + 0.5) | 0;
+						outView[outIdx + 1] =
+							accG < 0 ? 0 : accG > 255 ? 255 : (accG + 0.5) | 0;
+						outView[outIdx + 2] =
+							accB < 0 ? 0 : accB > 255 ? 255 : (accB + 0.5) | 0;
+						outView[outIdx + 3] = 255;
+					} else {
+						const ox = (((sx - ix) * WEIGHT_BINS + 0.5) | 0) * 6;
+						const oy = (((sy - iy) * WEIGHT_BINS + 0.5) | 0) * 6;
+						const wx0 = wTable[ox] ?? 0;
+						const wx1 = wTable[ox + 1] ?? 0;
+						const wx2 = wTable[ox + 2] ?? 0;
+						const wx3 = wTable[ox + 3] ?? 0;
+						const wx4 = wTable[ox + 4] ?? 0;
+						const wx5 = wTable[ox + 5] ?? 0;
+						let rb = (iy - 2) * rowStride + (ix - 2) * 4;
+						let accR = 0;
+						let accG = 0;
+						let accB = 0;
+						for (let ky = 0; ky < 6; ky++) {
+							const wy = wTable[oy + ky] ?? 0;
+							accR +=
+								((src[rb] ?? 0) * wx0 +
+									(src[rb + 4] ?? 0) * wx1 +
+									(src[rb + 8] ?? 0) * wx2 +
+									(src[rb + 12] ?? 0) * wx3 +
+									(src[rb + 16] ?? 0) * wx4 +
+									(src[rb + 20] ?? 0) * wx5) *
+								wy;
+							accG +=
+								((src[rb + 1] ?? 0) * wx0 +
+									(src[rb + 5] ?? 0) * wx1 +
+									(src[rb + 9] ?? 0) * wx2 +
+									(src[rb + 13] ?? 0) * wx3 +
+									(src[rb + 17] ?? 0) * wx4 +
+									(src[rb + 21] ?? 0) * wx5) *
+								wy;
+							accB +=
+								((src[rb + 2] ?? 0) * wx0 +
+									(src[rb + 6] ?? 0) * wx1 +
+									(src[rb + 10] ?? 0) * wx2 +
+									(src[rb + 14] ?? 0) * wx3 +
+									(src[rb + 18] ?? 0) * wx4 +
+									(src[rb + 22] ?? 0) * wx5) *
+								wy;
+							rb += rowStride;
+						}
+						outView[outIdx] =
+							accR < 0 ? 0 : accR > 255 ? 255 : (accR + 0.5) | 0;
+						outView[outIdx + 1] =
+							accG < 0 ? 0 : accG > 255 ? 255 : (accG + 0.5) | 0;
+						outView[outIdx + 2] =
+							accB < 0 ? 0 : accB > 255 ? 255 : (accB + 0.5) | 0;
+						outView[outIdx + 3] = 255;
+					}
+					continue;
+				}
+
+				if (
+					samplePremultipliedInto(
+						src,
+						width,
+						height,
+						sx,
+						sy,
+						isLanczos2,
+						sampleBuf,
+					)
+				) {
+					const avgA = sampleBuf[3] ?? 0;
+					const outIdx = outRow + x * 4;
+					outView[outIdx] = Math.max(
+						0,
+						Math.min(255, Math.round((sampleBuf[0] ?? 0) / avgA)),
+					);
+					outView[outIdx + 1] = Math.max(
+						0,
+						Math.min(255, Math.round((sampleBuf[1] ?? 0) / avgA)),
+					);
+					outView[outIdx + 2] = Math.max(
+						0,
+						Math.min(255, Math.round((sampleBuf[2] ?? 0) / avgA)),
+					);
+					outView[outIdx + 3] = Math.max(
+						0,
+						Math.min(255, Math.round(avgA * 255)),
+					);
+				}
+			}
+		}
+
+		return { data: out, width, height };
+	}
+
+	const subOffsets = [-0.25, 0.25];
+	const invSubCount = 0.25;
 
 	for (let y = yStart; y <= yEnd; y++) {
 		for (let x = xStart; x <= xEnd; x++) {
@@ -470,12 +651,13 @@ export function warpHomography(
 					}
 
 					if (
-						sampleLanczos3PremultipliedInto(
-							rgbaBuffer,
+						samplePremultipliedInto(
+							src,
 							width,
 							height,
 							sx,
 							sy,
+							isLanczos2,
 							sampleBuf,
 						)
 					) {

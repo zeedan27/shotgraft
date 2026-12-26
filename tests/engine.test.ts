@@ -258,6 +258,45 @@ describe("2x Lanczos-3 projective homography", () => {
 		expect(ss1.data[(30 * w + 40) * 4 + 3]).toBe(255);
 	});
 
+	it("supports lanczos2 kernel with supersample 1 preserving crisp opaque edges without dark alpha fringes", () => {
+		const w = 120;
+		const h = 80;
+		const src = Buffer.alloc(w * h * 4);
+		for (let y = 0; y < h; y++) {
+			for (let x = 0; x < w; x++) {
+				const idx = (y * w + x) * 4;
+				const isBar = x >= 59 && x <= 60;
+				src[idx] = isBar ? 0 : 255;
+				src[idx + 1] = isBar ? 0 : 255;
+				src[idx + 2] = isBar ? 0 : 255;
+				src[idx + 3] = 255;
+			}
+		}
+
+		const out = warpHomography(src, w, h, PERSPECTIVE_QUADS["tilt-left"], {
+			supersample: 1,
+			kernel: "lanczos2",
+		});
+
+		expect(out.width).toBe(w);
+		expect(out.height).toBe(h);
+		expect(out.data[3]).toBe(0);
+
+		const midY = Math.floor(h / 2);
+		let minLum = 255;
+		for (let x = 40; x <= 80; x++) {
+			const idx = (midY * w + x) * 4;
+			expect(out.data[idx + 3]).toBe(255);
+			const lum =
+				((out.data[idx] ?? 255) +
+					(out.data[idx + 1] ?? 255) +
+					(out.data[idx + 2] ?? 255)) /
+				3;
+			if (lum < minLum) minLum = lum;
+		}
+		expect(minLum).toBeLessThanOrEqual(40);
+	});
+
 	it("rejects non-convex quads and mismatched buffer lengths", () => {
 		const src = makeTestRgba(16, 16);
 		expectSyncErrorCode(

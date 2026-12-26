@@ -326,11 +326,11 @@ async function executePipeline(
 	}
 
 	const hasRasterSlots = slotImageBuffers.some((b) => b !== undefined);
-	const isFast2dPath =
-		spec.perspective.preset === "none" &&
-		!spec.perspective.quad &&
+	const is2dPath = spec.perspective.preset === "none" && !spec.perspective.quad;
+	const isHybridSlotPath =
 		hasRasterSlots &&
-		!(spec.layout.kind === "cascade" && sceneSlots.length > 1);
+		!(spec.layout.kind === "cascade" && sceneSlots.length > 1) &&
+		(is2dPath || outWidth <= 1600);
 
 	let fastOverlayMeta:
 		| {
@@ -340,19 +340,27 @@ async function executePipeline(
 		  }
 		| undefined;
 
-	if (isFast2dPath) {
+	if (isHybridSlotPath) {
+		const metaSpec: ShotSpec = is2dPath
+			? spec
+			: {
+					...spec,
+					background: { ...spec.background, preset: "transparent" },
+					grain: { ...spec.grain, enabled: false },
+					typography: undefined,
+				};
 		const {
 			svgString: overlaySvg,
 			slotBoxes,
 			hasFrontOverlay,
 		} = buildSceneSvgWithMeta(
 			{
-				spec,
+				spec: metaSpec,
 				width: baseWidth,
 				height: baseHeight,
 				paletteStops: [],
 				slots: sceneSlots,
-				iconDataUri,
+				iconDataUri: is2dPath ? iconDataUri : undefined,
 			},
 			{ layerMode: "overlay" },
 		);
@@ -539,43 +547,112 @@ async function executePipeline(
 			fitToWidth: outWidth,
 		});
 
-		// Foreground bezels on transparent background at bounded warp width for <500ms 3D latency
+		// Foreground bezels on transparent background at native width up to 1600px
 		const fgSpec: ShotSpec = {
 			...spec,
 			background: { ...spec.background, preset: "transparent" },
 			grain: { ...spec.grain, enabled: false },
 			typography: undefined,
 		};
-		const { svgString: fgSvg } = buildSceneSvgWithMeta(
-			{
-				spec: fgSpec,
+		const warpW = Math.min(outWidth, 1600);
+		let fgPixels: Buffer;
+		let fgWidth: number;
+		let fgHeight: number;
+
+		if (fastOverlayMeta && warpW === outWidth) {
+			const { svgString: fgUnderlaySvg } = buildSceneSvgWithMeta(
+				{
+					spec: fgSpec,
+					width: baseWidth,
+					height: baseHeight,
+					paletteStops,
+					slots: sceneSlots,
+				},
+				{ fastRasterShadow: true, layerMode: "underlay" },
+			);
+			const fgUnderlayRgba = rasterizeSvgToRgba(fgUnderlaySvg, {
 				width: baseWidth,
 				height: baseHeight,
-				paletteStops,
-				slots: sceneSlots,
-			},
-			{ fastRasterShadow: true },
-		);
-		const warpW = Math.min(outWidth, 560);
-		const fgRgba = rasterizeSvgToRgba(fgSvg, {
-			width: baseWidth,
-			height: baseHeight,
-			fitToWidth: warpW,
-		});
+				fitToWidth: outWidth,
+			});
+			const frontOverlayRgba = fastOverlayMeta.hasFrontOverlay
+				? rasterizeSvgToRgba(fastOverlayMeta.overlaySvg, {
+						width: baseWidth,
+						height: baseHeight,
+						fitToWidth: outWidth,
+					})
+				: undefined;
+			const resolvedSlots = await Promise.all(fastOverlayMeta.slotPromises);
+			const fgComposites: OverlayOptions[] = [
+				...resolvedSlots.filter(
+					(s): s is NonNullable<typeof s> => s !== undefined,
+				),
+				...(frontOverlayRgba !== undefined
+					? [
+							{
+								input: frontOverlayRgba.pixels,
+								raw: {
+									width: frontOverlayRgba.width,
+									height: frontOverlayRgba.height,
+									channels: 4 as const,
+								},
+								left: 0,
+								top: 0,
+							},
+						]
+					: []),
+			];
+			fgWidth = fgUnderlayRgba.width;
+			fgHeight = fgUnderlayRgba.height;
+			fgPixels =
+				fgComposites.length > 0
+					? await sharp(fgUnderlayRgba.pixels, {
+							raw: { width: fgWidth, height: fgHeight, channels: 4 },
+						})
+							.composite(fgComposites)
+							.raw()
+							.toBuffer()
+					: fgUnderlayRgba.pixels;
+		} else {
+			const { svgString: fgSvg } = buildSceneSvgWithMeta(
+				{
+					spec: fgSpec,
+					width: baseWidth,
+					height: baseHeight,
+					paletteStops,
+					slots: sceneSlots,
+				},
+				{ fastRasterShadow: true },
+			);
+			const fgRgba = rasterizeSvgToRgba(fgSvg, {
+				width: baseWidth,
+				height: baseHeight,
+				fitToWidth: warpW,
+			});
+			fgPixels = fgRgba.pixels;
+			fgWidth = fgRgba.width;
+			fgHeight = fgRgba.height;
+		}
+
 		const warped = warpHomography(
-			fgRgba.pixels,
-			fgRgba.width,
-			fgRgba.height,
+			fgPixels,
+			fgWidth,
+			fgHeight,
 			quad,
-			{ supersample: 2 },
+			warpW >= 1000
+				? { supersample: 1, kernel: "lanczos2" }
+				: { supersample: 2, kernel: "lanczos3" },
 		);
 
-		const fgScaled = await sharp(warped.data, {
-			raw: { width: warped.width, height: warped.height, channels: 4 },
-		})
-			.resize(outWidth, outHeight, { kernel: "lanczos3" })
-			.raw()
-			.toBuffer();
+		const fgScaled =
+			warped.width === outWidth && warped.height === outHeight
+				? warped.data
+				: await sharp(warped.data, {
+						raw: { width: warped.width, height: warped.height, channels: 4 },
+					})
+						.resize(outWidth, outHeight, { kernel: "lanczos3" })
+						.raw()
+						.toBuffer();
 
 		const composites: OverlayOptions[] = [
 			...(grainTile !== undefined
