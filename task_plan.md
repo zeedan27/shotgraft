@@ -152,7 +152,7 @@ Not applicable. The Studio adds no external service, secret, webhook, or MCP ser
 
 ## Phase 3: Build Plan
 
-**Status:** Approved by the user 2026-12-28, including the two items at the end of this phase. Slices 1–4 done; Slice 5 is next. CI proved Slices 1–4 on Node 22 and Linux (`8b825a4`).
+**Status:** Approved by the user 2026-12-28, including the two items at the end of this phase. Slices 1–5 done; Slice 6 is next. CI proved Slices 1–4 on Node 22 and Linux (`8b825a4`).
 
 ### Rules for Every Slice
 
@@ -199,7 +199,7 @@ Client code may import `src/contracts/shot-spec.ts`, `src/contracts/readme-text.
   - Config: `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, new `vite.config.ts`, and the approved React and Vite packages. Build order is `tsup`, then Vite into `dist/studio`, because `tsup` empties `dist`.
   - From the Slice 2 review: set `build.assetsInlineLimit: 0`, because the CSP blocks inlined `data:` files. Keep running if the terminal reading the log goes away; today a refused request then ends the process.
   - Tests: port order and invalid ports; `--open` only when asked; the compiled command serves the page within 1,000 ms and stops on `Ctrl+C`; the npm package contains the page. Confirm Biome accepts the HTML and CSS files; if it needs a config change, ask first.
-- [ ] **Slice 5: State and options**
+- [x] **Slice 5: State and options**
   - Files: `src/studio/client/state/studio-state.ts`, `render-request.ts`, `strip-cells.ts`
   - Every rule in the screen plan that needs no screen: layout switch at two screens, headline-only defaults (`hero-banner`, `readme-hero`), macOS frame following the theme, one Browser cell, disabled tabs, crops, flat cells.
   - Tests: literal expected specs for each rule, including changing a setting, switching tabs, and changing back.
@@ -214,7 +214,7 @@ Client code may import `src/contracts/shot-spec.ts`, `src/contracts/readme-text.
 - [ ] **Slice 8: Options strip**
   - Files: `src/studio/client/OptionTabs.tsx`, `OptionStrip.tsx`, `PencilMark.tsx`, `App.tsx`, `styles.css`
   - Tabs, real renders, keyboard use, pencil mark, and reduced motion.
-  - Browser proof: 3D preview within 800 ms **while Tilt cells are rendering**. If it fails, apply the idle rule in the screen plan.
+  - Browser proof: 3D preview within 800 ms **while Tilt cells are rendering**, and while tilted Layout, Canvas, or Headline cells are. If it fails, apply the idle rule in the screen plan.
 - [ ] **Slice 9: Controls**
   - Files: `src/studio/client/Fields.tsx`, `ControlsPanel.tsx`, `controls.ts`, `App.tsx`, `styles.css`
   - Every setting in the Tabs table, inline limits, and "All settings".
@@ -222,6 +222,7 @@ Client code may import `src/contracts/shot-spec.ts`, `src/contracts/readme-text.
 - [ ] **Slice 10: Several screens and terminal text**
   - Files: `src/studio/client/ScreensPanel.tsx`, `TerminalTextDialog.tsx`, `App.tsx`, `styles.css`
   - Add, replace, reorder, remove, captions, file rejections, and headline only.
+  - From Slice 5: `replace-screen` uses the new screen as given, so pass the old caption in. Screen ids must be unique; the reducer does not check.
 - [ ] **Slice 11: Open a spec**
   - Files: `src/studio/client/state/open-spec.ts`, `OpenSpecDialog.tsx`, `App.tsx`, `styles.css`
   - Matching images by name, missing images, replace warning, and notes for icons, fourth colours, and hidden screens. `quad` survives.
@@ -229,6 +230,7 @@ Client code may import `src/contracts/shot-spec.ts`, `src/contracts/readme-text.
 - [ ] **Slice 12: Download and copy**
   - Files: `src/studio/client/state/exports.ts`, `ActionMenus.tsx`, `Header.tsx`, `App.tsx`, `styles.css`
   - PNG, dark and light pair, spec, commands, Markdown, name conflicts, and blocked clipboard.
+  - From the Slice 5 review: build the saved spec from the draft, not from `toRenderRequest`, which leaves out `iconPath` and a single screen's caption.
   - Tests: run each copied command through the real CLI and compare decoded pixels with the Studio PNG, including names with spaces and quotes.
 - [ ] **Slice 13: Finish the build**
   - Files: `src/studio/client/styles.css`, `App.tsx`, plus any one component that fails a check

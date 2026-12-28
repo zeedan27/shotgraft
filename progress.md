@@ -111,3 +111,17 @@ This replaces the "NOT PERFORMED" target status in the pre-Cycle 2 batch and Sli
 - **Timing note:** The 200 ms render test failed six times in a row (269–908 ms) before passing unchanged. The base commit `a91956a`, run alternately with this tree, failed too (333–2,045 ms). The laptop was on battery with a slowed, busy CPU. Two other tests timed out once while the reviewer was using the machine.
 - **Target Acceptance:** VERIFIED on `8b825a4`, Ubuntu, Node 22.24.0. `pnpm run check` passed with 249/249 tests in 14 files and none skipped, so the compiled `SIGINT` and `SIGTERM` stops ran there. The production audit and gitleaks were clean. Run: `https://github.com/zeedan27/shotgraft/actions/runs/52381005022`.
 - **[PENDING CO-PILOT VERIFICATION]:** `--open` starting the real default browser on Windows. Tested only with a stand-in.
+
+### Slice 5: State and Options (2026-12-29)
+
+- **Built:** `src/studio/client/state/`: the reducer, the render request, and the option cells for all seven tabs. Rules are in `architecture/studio.md` §6. Nothing on the page uses them until Slices 6–8.
+- **Review:** One independent review: no Critical, one High, five Medium, and five lower findings. Ten were fixed; one was kept as designed (first ruling). The orchestrator checked the fixes, not a second reviewer.
+- **Fixed from review:** adding a screenshot rewrote the layout and size of a spec opened without screens (High); Custom could start from the wrong size, or restore a size too large for 2x; headline only and a removed screen lost the user's layout; terminal-only frame cells and one headline cell showed identical pictures as different options; more cells were flattened than the approved plan says.
+- **Failing first:** the new modules' tests first failed because the modules did not exist. For the review fixes, 17 tests failed before the change, 16 of them on their assertion.
+- **Ruling:** a cleared address stays empty instead of falling back to the window title. Cost if wrong: one line.
+- **Ruling:** with terminal text only, frames the engine ignores are unavailable. The plan did not cover this case.
+- **Ruling:** a second screen brings back the last layout for several screens; `side-by-side` is only the first default.
+- **Browser check:** NOT APPLICABLE. This slice has no visible part.
+- **Local Checks: PASS.** `pnpm run check` exit 0: 15/15 test files, 330 passed and 2 skipped on Node 26.13.
+- **Timing note:** An earlier full run failed one CLI render test at its 5 s limit (5.4 s) while the reviewer was using the machine. It passed unchanged in the final run. The cause was not confirmed.
+- **Target Acceptance:** NOT PERFORMED (not pushed).

@@ -96,3 +96,46 @@ Node normally answers a missing Host with a bare `400`. That is turned off (`req
 - React is bundled into the page, so it is a development dependency and its licence text ships beside the page. `pnpm audit --prod` therefore does not cover it; see `architecture/maintenance.md` §3.
 - One `tsconfig.json` covers server and page, so browser globals such as `document` also type-check in server code, where they do not exist.
 - The command looks for the page in `studio/` beside its own compiled file, so it needs a build. Running it from `src/` reports `STUDIO_ERROR`.
+
+---
+
+## 6. Page State (`src/studio/client/state/`)
+
+Plain TypeScript with no React, network, or Node import. `studio-state.ts` owns the state and its reducer, `render-request.ts` turns a state into an upload, and `strip-cells.ts` lists the options for a tab. All three are pure: they never change their input.
+
+**State:** a draft `spec` (a `ShotSpec` without `inputs`), up to four `screens`, whether the user chose headline only, the open tab, and remembered choices. The draft may hold unfinished text such as an empty title. `toRenderRequest` cleans it up, so typing is never undone by a rule.
+
+**Modes:** `empty` (no screens, headline only not chosen), `headline` (no screens, headline only chosen), and `screens`.
+
+**Screens and layout**
+
+- The first screen opens the Frame tab. Coming from headline only, it also undoes the layout and size changes that choosing headline only made, unless the user has since chosen that setting.
+- Choosing headline only changes `single` to `hero-banner` and `readme-preview` to `readme-hero`, remembers which of the two it changed, and opens the Headline tab.
+- Going from one screen to two or more changes `single` or `hero-banner` to `side-by-side`. Going back to one changes any layout to `single`, and a later second screen brings back the last layout for several screens.
+- Removing the last screen returns to `empty` and keeps the settings. A fifth screen is ignored; the caller reports it.
+- An opened spec keeps its layout and size, even a layout that hides screens or a spec without screens, until the user changes them.
+
+**Choices that must survive switching away and back**
+
+| Choice         | Rule                                                                                                                                                                                                                                                                                                                                                                              |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| macOS frame    | Changing the theme switches `macos-dark` and `macos-light`. Choosing the current theme again changes nothing, and no other frame changes                                                                                                                                                                                                                                          |
+| Browser frame  | One cell. It uses the name from the opened spec, otherwise `browser-arc`                                                                                                                                                                                                                                                                                                          |
+| Custom canvas  | Width and height are removed for other sizes, because the schema also checks them there. They return with Custom. The first time, Custom starts from the named size in use. If the size does not fit at 2x, choosing Custom lowers the output to 1x. The engine ignores a width or height beside a named size, so the request leaves them out, and changing 1x or 2x removes them |
+| Colours        | Kept per background. Colours chosen for a custom gradient would otherwise replace the ones `auto-mesh` takes from the image                                                                                                                                                                                                                                                       |
+| Tilt from spec | The engine prefers `quad` over the preset, so choosing a preset removes `quad`. "From spec" restores the opened values                                                                                                                                                                                                                                                            |
+
+**Request**
+
+- `toRenderRequest` returns `null` in `empty`. Otherwise it returns the spec, the slots, and the image files in slot order.
+- Empty headline fields, `iconPath`, and `inputs` are left out. An empty before or after label becomes `Before` or `After`, as in the engine. An empty window title or address is sent, because the engine draws its own text when it is missing. A cleared address therefore gives an empty address bar, even when there is a window title.
+- Captions are sent only with two or more screens, and only when they have text.
+
+**Cells**
+
+- Every cell carries the state to select and the request to draw it. A cell is chosen when it matches the draft.
+- Cells render at 1x. Frame, Background, and Shadow cells are also flat. Frame cells crop to the top-left corner and shadow cells to the bottom-right corner; the others show the whole image.
+- A tab with a disabled reason has no cells. All tabs are disabled in `empty`; Frame, Tilt, and Shadow are disabled in `headline`. Headline has no cells until there is text.
+- With two or more screens, `single` and `hero-banner` are unavailable. With fewer, the other three layouts are.
+- When every screen is terminal text, only the two terminal frames are available, because the engine draws `terminal-ghostty` in place of any other. That cell is then the chosen one, and the draft keeps its frame for a later screenshot.
+- For a `hero-banner` without screens, `bottom` is unavailable and `top` stands for both, because the engine draws them alike.
