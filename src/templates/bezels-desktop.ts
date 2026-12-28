@@ -168,10 +168,11 @@ export function renderDesktopBezel(
 		const pillX = width < 240 ? x + 76 : x + Math.round((width - pillW) / 2);
 		const pillY = y + 9;
 		const pillFill = isLight ? "rgba(15,23,42,0.06)" : "rgba(255,255,255,0.08)";
-		const urlText = escapeXml(frame.url ?? frame.title ?? "localhost:3000");
-		headerDetail =
-			`<rect x="${pillX}" y="${pillY}" width="${pillW}" height="26" rx="8" fill="${pillFill}"/>` +
-			`<text x="${pillX + pillW / 2}" y="${y + 26}" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="${titleColor}">${urlText}</text>`;
+		const urlText = escapeXml(frame.url ?? frame.title ?? "");
+		headerDetail = `<rect x="${pillX}" y="${pillY}" width="${pillW}" height="26" rx="8" fill="${pillFill}"/>`;
+		if (urlText) {
+			headerDetail += `<text x="${pillX + pillW / 2}" y="${y + 26}" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="${titleColor}">${urlText}</text>`;
+		}
 	} else if (style === "split-diff") {
 		const leftLabel = escapeXml(frame.splitLabels?.left ?? "Before");
 		const rightLabel = escapeXml(frame.splitLabels?.right ?? "After");

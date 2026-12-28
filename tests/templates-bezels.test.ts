@@ -162,6 +162,49 @@ describe("Clean-room SVG bezels (13 FrameStyle values)", () => {
 			"EXTERNAL_RESOURCE_BLOCKED",
 		);
 	});
+
+	it("renders an empty URL pill in browser frames when url and title are absent", () => {
+		for (const style of ["browser-arc", "browser-chrome"] as const) {
+			const res = renderBezel({
+				id: `empty-${style}`,
+				frame: { style, cornerRadius: 16, borderRing: true },
+				theme: "dark",
+				x: 0,
+				y: 0,
+				width: 800,
+				height: 500,
+				contentDataUri: dummyPngUri,
+			});
+			expect(res.body).not.toContain("localhost");
+			expect(res.body).toContain('height="26" rx="8"');
+			expect(res.body).not.toContain("<text");
+		}
+	});
+
+	it("keeps url over title precedence and treats an empty url as blank", () => {
+		const render = (text: { url?: string; title?: string }) =>
+			renderBezel({
+				id: "precedence",
+				frame: {
+					style: "browser-arc",
+					cornerRadius: 16,
+					borderRing: true,
+					...text,
+				},
+				theme: "dark",
+				x: 0,
+				y: 0,
+				width: 800,
+				height: 500,
+				contentDataUri: dummyPngUri,
+			}).body;
+
+		const both = render({ url: "example.test/app", title: "My App" });
+		expect(both).toContain("example.test/app");
+		expect(both).not.toContain("My App");
+		expect(render({ title: "My App" })).toContain("My App");
+		expect(render({ url: "", title: "My App" })).not.toContain("<text");
+	});
 });
 
 describe("Backgrounds, clamped grain & shadows", () => {

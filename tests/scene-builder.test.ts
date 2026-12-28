@@ -407,3 +407,129 @@ describe("Browser-Portable Scene Builder (buildSceneSvg)", () => {
 		expect(ansiSvg).toContain("<tspan");
 	});
 });
+
+describe("Cascade layout geometry", () => {
+	const paletteStops = ["#0f172a", "#1e1b4b", "#4f46e5"];
+
+	function cascadeBoxes(options: {
+		canvas?: object;
+		typography?: object;
+		frame?: string;
+		width: number;
+		height: number;
+		slotSize?: { width: number; height: number };
+	}) {
+		const spec = ShotSpecSchema.parse({
+			canvas: options.canvas ?? { padding: 64 },
+			layout: { kind: "cascade" },
+			frame: { style: options.frame ?? "browser-arc" },
+			typography: options.typography,
+		});
+		return buildSceneSvgWithMeta({
+			spec,
+			width: options.width,
+			height: options.height,
+			paletteStops,
+			slots: Array.from({ length: 4 }, (_, i) => ({
+				id: `c${i}`,
+				imageDataUri: DUMMY_PNG_URI,
+				...options.slotSize,
+			})),
+		}).slotBoxes.map((slot) => slot.contentBox);
+	}
+
+	it("keeps cards inside a small custom canvas", () => {
+		for (const box of cascadeBoxes({
+			canvas: { preset: "custom", width: 320, height: 200, padding: 64 },
+			width: 320,
+			height: 200,
+		})) {
+			expect(box.x + box.width).toBeLessThanOrEqual(320);
+			expect(box.y + box.height).toBeLessThanOrEqual(200);
+		}
+	});
+
+	it("keeps cards inside the canvas beside left typography", () => {
+		for (const box of cascadeBoxes({
+			canvas: { preset: "custom", width: 400, height: 300, padding: 0 },
+			typography: { title: "Title", position: "left" },
+			width: 400,
+			height: 300,
+		})) {
+			expect(box.x + box.width).toBeLessThanOrEqual(400);
+		}
+	});
+
+	it("keeps cards inside a heavily padded readme hero with top typography", () => {
+		for (const box of cascadeBoxes({
+			canvas: { preset: "readme-hero", padding: 200 },
+			typography: { title: "Title", position: "top" },
+			width: 1600,
+			height: 500,
+		})) {
+			expect(box.y + box.height).toBeLessThanOrEqual(500);
+		}
+	});
+
+	it("keeps narrow phone cards overlapping", () => {
+		const boxes = cascadeBoxes({
+			frame: "phone-pro",
+			width: 1600,
+			height: 500,
+			slotSize: { width: 390, height: 844 },
+		});
+		boxes.slice(1).forEach((box, i) => {
+			const previous = boxes[i] as (typeof boxes)[number];
+			expect(box.x).toBeGreaterThan(previous.x);
+			expect(box.x).toBeLessThan(previous.x + previous.width);
+		});
+	});
+
+	it("keeps cards visibly offset with real image dimensions", () => {
+		const boxes = cascadeBoxes({
+			width: 1600,
+			height: 900,
+			slotSize: { width: 1440, height: 900 },
+		});
+		boxes.slice(1).forEach((box, i) => {
+			const previous = boxes[i] as (typeof boxes)[number];
+			expect(box.x - previous.x).toBeGreaterThanOrEqual(176);
+			expect(box.y - previous.y).toBeGreaterThanOrEqual(92);
+		});
+	});
+
+	it("offsets every card by at least 12% of the usable area and stays inside the padding", () => {
+		const spec = ShotSpecSchema.parse({
+			canvas: { padding: 64 },
+			layout: { kind: "cascade" },
+			frame: { style: "browser-arc" },
+		});
+
+		for (const count of [2, 3, 4]) {
+			const { slotBoxes } = buildSceneSvgWithMeta({
+				spec,
+				width: 1600,
+				height: 900,
+				paletteStops: ["#0f172a", "#1e1b4b", "#4f46e5"],
+				slots: Array.from({ length: count }, (_, i) => ({
+					id: `c${i}`,
+					imageDataUri: DUMMY_PNG_URI,
+				})),
+			});
+			expect(slotBoxes).toHaveLength(count);
+
+			slotBoxes.forEach(({ contentBox }, i) => {
+				expect(contentBox.x).toBeGreaterThanOrEqual(64);
+				expect(contentBox.y).toBeGreaterThanOrEqual(64);
+				expect(contentBox.x + contentBox.width).toBeLessThanOrEqual(1536);
+				expect(contentBox.y + contentBox.height).toBeLessThanOrEqual(836);
+
+				const previous = slotBoxes[i - 1]?.contentBox;
+				if (previous) {
+					expect(contentBox.x - previous.x).toBeGreaterThanOrEqual(176);
+					expect(contentBox.y - previous.y).toBeGreaterThanOrEqual(92);
+				}
+			});
+		}
+	});
+});

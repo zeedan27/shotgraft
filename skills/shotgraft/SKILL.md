@@ -18,6 +18,9 @@ Use `shotgraft` to turn raw screenshots and CLI output into studio-grade, determ
 - Composing 2–4 screenshots into `side-by-side`, `cascade`, or `bento-grid` layouts.
 - Batch-generating matched dark and light README assets with `.shotspec.json` sidecars and `<picture>` Markdown.
 
+Tip: if the project already has Playwright or Puppeteer, capture the source screenshot at `deviceScaleFactor: 2` before calling `shotgraft`, so text stays sharp if the image is enlarged to fill its frame.
+Do not add a browser dependency just for this.
+
 ---
 
 ## 2. Install & Connect

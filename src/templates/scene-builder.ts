@@ -74,6 +74,17 @@ export interface TypographyBox {
 	align: "left" | "center";
 }
 
+/** Preferred per-card cascade offset, as a share of the usable area on each axis. */
+const CASCADE_OFFSET_RATIO = 0.14;
+/** Largest offset, as a share of the smallest fitted card, so neighbors overlap. */
+const CASCADE_MAX_STEP_PER_CARD = 0.6;
+/** The offset never drops below this share of the area, up to the pixel caps. */
+const CASCADE_FLOOR_RATIO = 0.08;
+const CASCADE_FLOOR_MAX_X = 64;
+const CASCADE_FLOOR_MAX_Y = 48;
+const CASCADE_MIN_CARD_WIDTH = 120;
+const CASCADE_MIN_CARD_HEIGHT = 100;
+
 interface SlotRect {
 	x: number;
 	y: number;
@@ -293,11 +304,67 @@ function computeContentArea(
 	return { x, y, width: w, height: h };
 }
 
+function cascadeStep(
+	areaSize: number,
+	minCardSize: number,
+	floorMax: number,
+	count: number,
+	fittedSizes: number[],
+): number {
+	const floor = Math.min(floorMax, areaSize * CASCADE_FLOOR_RATIO);
+	const target = areaSize * CASCADE_OFFSET_RATIO;
+	const room = (areaSize - minCardSize) / (count - 1);
+	// With no image dimensions, Math.min() is Infinity and adds no bound.
+	const overlap = CASCADE_MAX_STEP_PER_CARD * Math.min(...fittedSizes);
+	return Math.round(Math.max(floor, Math.min(target, room, overlap)));
+}
+
+function computeCascadeRects(area: SlotRect, slots: SceneSlot[]): SlotRect[] {
+	const count = slots.length;
+	const cardWidth = (step: number) =>
+		Math.max(CASCADE_MIN_CARD_WIDTH, area.width - step * (count - 1));
+	const cardHeight = (step: number) =>
+		Math.max(CASCADE_MIN_CARD_HEIGHT, area.height - step * (count - 1));
+
+	// Image aspect ratios are fitted into the card the preferred offset would give.
+	const targetW = cardWidth(area.width * CASCADE_OFFSET_RATIO);
+	const targetH = cardHeight(area.height * CASCADE_OFFSET_RATIO);
+	const aspects = slots.flatMap(({ width, height }) =>
+		width !== undefined && height !== undefined && width > 0 && height > 0
+			? [width / height]
+			: [],
+	);
+
+	const stepX = cascadeStep(
+		area.width,
+		CASCADE_MIN_CARD_WIDTH,
+		CASCADE_FLOOR_MAX_X,
+		count,
+		aspects.map((aspect) => Math.min(targetW, targetH * aspect)),
+	);
+	const stepY = cascadeStep(
+		area.height,
+		CASCADE_MIN_CARD_HEIGHT,
+		CASCADE_FLOOR_MAX_Y,
+		count,
+		aspects.map((aspect) => Math.min(targetH, targetW / aspect)),
+	);
+	const width = cardWidth(stepX);
+	const height = cardHeight(stepY);
+	return Array.from({ length: count }, (_, idx) => ({
+		x: area.x + idx * stepX,
+		y: area.y + idx * stepY,
+		width,
+		height,
+	}));
+}
+
 function computeSlotRects(
 	spec: ShotSpec,
 	area: SlotRect,
-	slotCount: number,
+	slots: SceneSlot[],
 ): SlotRect[] {
+	const slotCount = slots.length;
 	if (slotCount <= 0) return [];
 	const gap = spec.layout.gap;
 	const kind = spec.layout.kind;
@@ -321,17 +388,7 @@ function computeSlotRects(
 	}
 
 	if (kind === "cascade") {
-		const count = Math.min(slotCount, 4);
-		const stepX = Math.round(Math.min(64, area.width * 0.08));
-		const stepY = Math.round(Math.min(48, area.height * 0.08));
-		const cardW = Math.max(120, area.width - stepX * (count - 1));
-		const cardH = Math.max(100, area.height - stepY * (count - 1));
-		return Array.from({ length: count }, (_, idx) => ({
-			x: area.x + idx * stepX,
-			y: area.y + idx * stepY,
-			width: cardW,
-			height: cardH,
-		}));
+		return computeCascadeRects(area, slots.slice(0, 4));
 	}
 
 	// bento-grid
@@ -561,7 +618,7 @@ export function buildSceneSvgWithMeta(
 		slots.length,
 		hasTypo,
 	);
-	const rects = computeSlotRects(spec, contentArea, slots.length);
+	const rects = computeSlotRects(spec, contentArea, slots);
 
 	for (let i = 0; i < rects.length; i++) {
 		const slot = slots[i];
