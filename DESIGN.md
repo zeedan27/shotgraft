@@ -1,4 +1,5 @@
 ---
+
 name: shotgraft Studio
 description: A light table for judging mockups, with every option shown as a real render on a strip of film.
 ---
@@ -23,19 +24,19 @@ Strategy: neutral light ground, one black region that owns the options, and two 
 
 Values come from the approved sketch and may be tuned during the build if the contrast still passes.
 
-| Role           | Value     | Job                                                         |
-| -------------- | --------- | ----------------------------------------------------------- |
-| Light table    | `#e3e9eb` | Page ground, header, side columns                           |
-| Lit surface    | `#fbfdfd` | Preview area and text fields                                |
-| Ink            | `#15181a` | Text, focus rings, slider and checkbox fill                 |
-| Muted ink      | `#4a5459` | Supporting text (6.3:1 on the table)                        |
-| Control edge   | `#6f7d83` | Field and button borders (3.5:1 on the table)               |
-| Film           | `#12110f` | The options strip only                                      |
-| Film text      | `#c9c5bc` | Inactive tabs on film                                       |
-| Edge print     | `#ffb04a` | Option labels on film (10.4:1)                              |
-| Cursor orange  | `#ff9f1c` | Wordmark cursor and the one primary action, with dark text  |
-| Grease pencil  | `#ff3b24` | Selection mark on film only (5.3:1)                         |
-| Error          | `#b3200e` | Error text and icons on light surfaces, always with wording |
+| Role          | Value     | Job                                                         |
+| ------------- | --------- | ----------------------------------------------------------- |
+| Light table   | `#e3e9eb` | Page ground, header, side columns                           |
+| Lit surface   | `#fbfdfd` | Preview area and text fields                                |
+| Ink           | `#15181a` | Text, focus rings, slider and checkbox fill                 |
+| Muted ink     | `#4a5459` | Supporting text (6.3:1 on the table)                        |
+| Control edge  | `#6f7d83` | Field and button borders (3.5:1 on the table)               |
+| Film          | `#12110f` | The options strip only                                      |
+| Film text     | `#c9c5bc` | Inactive tabs on film                                       |
+| Edge print    | `#ffb04a` | Option labels on film (10.4:1)                              |
+| Cursor orange | `#ff9f1c` | Wordmark cursor and the one primary action, with dark text  |
+| Grease pencil | `#ff3b24` | Selection mark on film only (5.3:1)                         |
+| Error         | `#b3200e` | Error text and icons on light surfaces, always with wording |
 
 ## Typography
 

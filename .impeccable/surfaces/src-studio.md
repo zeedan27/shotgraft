@@ -1,4 +1,5 @@
 ---
+
 version: 1
 slug: "src-studio"
 primary_target: "src/studio"

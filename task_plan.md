@@ -42,25 +42,25 @@ The Studio is one page. Visual rules are in `DESIGN.md`; the first viewport is i
 
 **Areas**
 
-| Area             | Contents                                                                                                                                                         |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Header           | Wordmark, file name, mockup Dark/Light switch, Open spec, Copy menu, Download button with a menu                                                                 |
+| Area             | Contents                                                                                                                                                          |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Header           | Wordmark, file name, mockup Dark/Light switch, Open spec, Copy menu, Download button with a menu                                                                  |
 | Screens (left)   | 1–4 screens with name; add screenshot, add terminal text, reorder, replace, remove; caption field when there are two or more, because one screen shows no caption |
-| Preview (centre) | The rendered PNG, canvas name, output size, and render time                                                                                                      |
-| Controls (right) | Settings for the open tab. Common ones first, the rest under "All settings"                                                                                      |
-| Options (bottom) | Tabs and a strip of real renders                                                                                                                                 |
+| Preview (centre) | The rendered PNG, canvas name, output size, and render time                                                                                                       |
+| Controls (right) | Settings for the open tab. Common ones first, the rest under "All settings"                                                                                       |
+| Options (bottom) | Tabs and a strip of real renders                                                                                                                                  |
 
 **Tabs**
 
-| Tab        | Strip                                                 | Controls at right                                                                                                                  |
-| ---------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Layout     | 5 layouts; those needing 2+ screens say so            | Gap for side-by-side and grid; columns for the grid                                                                                                          |
-| Canvas     | 5 sizes and Custom                                    | Padding; 1x or 2x output; width and height for Custom                                                                              |
-| Frame      | 13 frames, cropped to the top-left corner, never tilted | Title, address, or before/after labels when the frame shows them; corner radius; border ring                                      |
-| Background | 7 backgrounds; Custom gradient opens colour fields     | Colours and angle, or dot opacity, when they apply. All settings: grain on/off, amount, frequency, octaves, seed               |
-| Tilt       | 4 presets, plus "From spec" when a file has a `quad`   | None                                                                                                                               |
-| Shadow     | 4 presets, cropped to a lower corner                   | Strength                                                                                                                           |
-| Headline   | 3 positions once there is text                         | Title, subtitle, badge                                                                                                             |
+| Tab        | Strip                                                   | Controls at right                                                                                                |
+| ---------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Layout     | 5 layouts; those needing 2+ screens say so              | Gap for side-by-side and grid; columns for the grid                                                              |
+| Canvas     | 5 sizes and Custom                                      | Padding; 1x or 2x output; width and height for Custom                                                            |
+| Frame      | 13 frames, cropped to the top-left corner, never tilted | Title, address, or before/after labels when the frame shows them; corner radius; border ring                     |
+| Background | 7 backgrounds; Custom gradient opens colour fields      | Colours and angle, or dot opacity, when they apply. All settings: grain on/off, amount, frequency, octaves, seed |
+| Tilt       | 4 presets, plus "From spec" when a file has a `quad`    | None                                                                                                             |
+| Shadow     | 4 presets, cropped to a lower corner                    | Strength                                                                                                         |
+| Headline   | 3 positions once there is text                          | Title, subtitle, badge                                                                                           |
 
 Option names follow the CLI preset names, so a choice is easy to find in a spec file. The sketch's "Browser, slim" and "Browser, tabs" were placeholder names.
 
@@ -72,15 +72,15 @@ Option names follow the CLI preset names, so a choice is easy to find in a spec 
 
 **Page states**
 
-| State         | What the user sees                                                                                                                                                               |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| State         | What the user sees                                                                                                                                                                  |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Empty         | The preview area is a large drop target: "Drop a screenshot here", with Choose file, Paste terminal text, Headline only, and Open spec. Strip cells are blank and tabs are disabled |
-| First result  | A finished mockup from the default settings, with the Frame tab open                                                                                                              |
-| Updating      | The last preview stays at full strength; "Updating" replaces the render time after 300 ms                                                                                         |
-| Ready         | Preview, output size, and render time                                                                                                                                             |
-| Partial error | The last good preview stays. A message below it names the problem and the fix; the field at fault is marked. Download is disabled until the current settings render               |
-| Disconnected  | "The Studio has stopped. Run `shotgraft studio` and reload this page." Settings stay visible, and Save spec still works because it needs no server                                |
-| Headline only | No screens: a hero banner. Frame, Tilt, and Shadow are disabled with a reason                                                                                                     |
+| First result  | A finished mockup from the default settings, with the Frame tab open                                                                                                                |
+| Updating      | The last preview stays at full strength; "Updating" replaces the render time after 300 ms                                                                                           |
+| Ready         | Preview, output size, and render time                                                                                                                                               |
+| Partial error | The last good preview stays. A message below it names the problem and the fix; the field at fault is marked. Download is disabled until the current settings render                 |
+| Disconnected  | "The Studio has stopped. Run `shotgraft studio` and reload this page." Settings stay visible, and Save spec still works because it needs no server                                  |
+| Headline only | No screens: a hero banner. Frame, Tilt, and Shadow are disabled with a reason                                                                                                       |
 
 After a restart the session token changes, so reloading is required and unsaved work is lost. The disconnected message therefore offers Save spec first.
 
@@ -152,7 +152,7 @@ Not applicable. The Studio adds no external service, secret, webhook, or MCP ser
 
 ## Phase 3: Build Plan
 
-**Status:** Awaiting user approval. No code before that.
+**Status:** Approved by the user 2026-12-28, including the two items at the end of this phase. Slices 1–2 in progress.
 
 ### Rules for Every Slice
 
@@ -167,21 +167,21 @@ Not applicable. The Studio adds no external service, secret, webhook, or MCP ser
 
 ### Shared Interfaces
 
-| Interface                                                                                     | Made in | Used in      |
-| --------------------------------------------------------------------------------------------- | ------- | ------------ |
-| `src/studio/contract.ts`: slot schema, route, header, and limit names                         | 1       | 2, 3, 5, 6   |
-| `src/contracts/readme-text.ts`: spec JSON and `<picture>` text, free of Node imports          | 1       | 12           |
-| `startStudioServer({ port, assetsDir }) → { url, close }`                                     | 2       | 3, 4         |
-| `StudioState`, `studioReducer`, `toRenderRequest(state)`                                      | 5       | 6–12         |
-| `stripCells(tab, state)`: names, availability, crop, and the spec for each cell               | 5       | 6, 8         |
-| `RenderScheduler`: one request at a time, preview first, stale results dropped                | 6       | 7, 8, 12     |
+| Interface                                                                            | Made in | Used in    |
+| ------------------------------------------------------------------------------------ | ------- | ---------- |
+| `src/studio/contract.ts`: slot schema, route, header, and limit names                | 1       | 2, 3, 5, 6 |
+| `src/contracts/readme-text.ts`: spec JSON and `<picture>` text, free of Node imports | 1       | 12         |
+| `startStudioServer({ port, assetsDir }) → { url, close }`                            | 2       | 3, 4       |
+| `StudioState`, `studioReducer`, `toRenderRequest(state)`                             | 5       | 6–12       |
+| `stripCells(tab, state)`: names, availability, crop, and the spec for each cell      | 5       | 6, 8       |
+| `RenderScheduler`: one request at a time, preview first, stale results dropped       | 6       | 7, 8, 12   |
 
 Client code may import `src/contracts/shot-spec.ts`, `src/contracts/readme-text.ts`, and `src/studio/contract.ts` only. It must not import `envelopes.ts` values, because that file uses `node:os`.
 
 ### Slices
 
 - [ ] **Slice 1: Shared contracts**
-  - Files: `src/contracts/envelopes.ts`, `src/contracts/readme-text.ts`, `src/renderer/readme-assets.ts`, `src/studio/contract.ts`
+  - Files: `src/contracts/envelopes.ts`, `src/contracts/readme-text.ts`, `src/renderer/readme-assets.ts`, `src/security/input-guard.ts`, `src/studio/contract.ts`
   - Add `STUDIO_ERROR` (exit `1`). Move `canonicalizeShotSpecJson` and `generatePictureMarkdown` without changing behaviour; existing exports and tests stay untouched.
   - Tests: exit code; slot limits (0, 4, 5, text at 32,768 and 32,769 characters); no Node import reachable from the client-safe files.
 - [ ] **Slice 2: Local server and its guards**
@@ -239,10 +239,10 @@ Client code may import `src/contracts/shot-spec.ts`, `src/contracts/readme-text.
 
 **Before release, not before Slice 1:** smooth shadows (`B-013`) and distinct browser frames (`B-016`), as separate Track B fixes. The Studio picks up the shadow fix without changes; `B-016` also needs the single Browser cell split in two.
 
-### Needs Approval With This Plan
+### Approved With This Plan (2026-12-28)
 
 1. Two more development packages, both OFL-1.1 and copied into the page at build time: `@fontsource-variable/archivo` and `@fontsource/jetbrains-mono`.
-2. The server details listed as pending in `architecture/schemas.md` §6.
+2. The server details in `architecture/schemas.md` §6.
 
 **Versions:** pin exact versions. Use the Vite already in the lockfile (`8.4.3`), and choose releases at least 14 days old, because several current ones were published within the last week.
 

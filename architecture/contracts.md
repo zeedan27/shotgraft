@@ -24,6 +24,7 @@
 | `FILE_NOT_FOUND`            | `1`       | Missing input file or directory                             |
 | `RENDER_ERROR`              | `1`       | SVG/PNG rasterization or pipeline failure                   |
 | `INSTALL_ERROR`             | `1`       | MCP client config write/patch failure                       |
+| `STUDIO_ERROR`              | `1`       | Studio server cannot start, or refuses a request            |
 | `VALIDATION_ERROR`          | `2`       | Invalid `ShotSpec`, CLI flag, or MCP arguments              |
 | `UNSUPPORTED_FORMAT`        | `2`       | Unreadable or unsupported image format                      |
 | `PATH_CONTAINMENT_ERROR`    | `3`       | Path traversal, symlink escape, or Windows-unsafe name      |

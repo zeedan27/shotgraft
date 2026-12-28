@@ -254,7 +254,8 @@ export type ShotgraftErrorCode =
 	| "PIXEL_LIMIT_EXCEEDED" // exit 3
 	| "FILE_NOT_FOUND" // exit 1
 	| "RENDER_ERROR" // exit 1
-	| "INSTALL_ERROR"; // exit 1
+	| "INSTALL_ERROR" // exit 1
+	| "STUDIO_ERROR"; // exit 1
 ```
 
 - `--json` CLI responses follow `{ ok: true, data: T } | { ok: false, error: { code: ShotgraftErrorCode, message: string, details?: Record<string, unknown> } }`.
@@ -284,7 +285,7 @@ export type ShotgraftErrorCode =
 
 ---
 
-## 6. Local Studio Contract (Cycle 2 — Approved, Not Implemented)
+## 6. Local Studio Contract (Cycle 2 — Approved, In Progress)
 
 - **Command:** `shotgraft studio [--port <n>] [--open]`. Port order: `--port`, `SHOTGRAFT_STUDIO_PORT`, then `4321`. Prints the URL; opens a browser only with `--open`. Stops cleanly on `Ctrl+C`.
 - **New error code:** `STUDIO_ERROR` (exit `1`), for example when the port is in use. It never silently picks another port.
@@ -302,7 +303,7 @@ export type ShotgraftErrorCode =
 - **Dark and light pair:** the client sends two requests; `macos-dark` and `macos-light` frames switch with the theme, matching `renderDarkLightPair`.
 - **Invariants:** no outbound connections, no disk writes, and no path parameters. Cycle 1 invariants still apply.
 
-**Server details (pending approval with the Phase 3 plan):**
+**Server details (approved 2026-12-28):**
 
 - **Token:** 32 random bytes per run, placed in a `<meta>` tag of the served page and sent as `X-Shotgraft-Token` on every `/api` request. It is never logged or put in a URL.
 - **Origin:** required and exact on `POST`. On `GET`, checked when present, because browsers omit it for same-origin reads.

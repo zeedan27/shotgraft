@@ -18,6 +18,6 @@
 ## 2. Deterministic Exit Codes & Envelopes
 
 - `0`: Success (`okEnvelope(data)` on `--json`).
-- `1`: `FILE_NOT_FOUND`, `RENDER_ERROR`, `INSTALL_ERROR`.
+- `1`: `FILE_NOT_FOUND`, `RENDER_ERROR`, `INSTALL_ERROR`, `STUDIO_ERROR`.
 - `2`: `VALIDATION_ERROR`, `UNSUPPORTED_FORMAT` (including invalid Commander arguments/flags).
 - `3`: `PATH_CONTAINMENT_ERROR`, `EXTERNAL_RESOURCE_BLOCKED`, `PIXEL_LIMIT_EXCEEDED`.
