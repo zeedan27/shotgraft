@@ -47,3 +47,28 @@ Node normally answers a missing Host with a bare `400`. That is turned off (`req
 **Closing:** `close()` stops listening and drops open connections, so a browser tab left open cannot delay it. Calling it twice is safe.
 
 **Known limit:** on Windows, a program listening on every address (`0.0.0.0` or `[::]`) does not block the same port on `127.0.0.1`. The Studio then starts, and the URL it prints works, but `localhost` may reach the other program.
+
+**Known limit:** a client that sends `Connection: close` can lose a `413` or `429` answer while it is still uploading, because Node closes the socket with the answer. Browsers keep the connection open and are not affected.
+
+---
+
+## 3. Render Route (`POST /api/render`)
+
+`render-queue.ts` decides who may render, `upload.ts` turns the body into slots and a spec, `render-route.ts` renders and chooses the status, and `server.ts` sends the answer.
+
+**Order of work**
+
+1. The checks in §2 pass, then the queue admits the request or answers `429` with `Retry-After: 1`. Nothing has been read yet.
+2. Only an admitted client that sent `Expect: 100-continue` is told to continue.
+3. The body is read into memory straight away, even while another render runs. An unread body would hide a disconnect, and reading early shortens the wait. A declared or actual size over 105 MB is refused with `413`.
+4. Parsing and rendering happen one request at a time.
+
+**Queue:** two requests may be admitted: one renders while the other uploads or waits. A client that leaves while uploading or waiting frees its place and its uploaded bytes at once, and its render never starts. A render can block the process, so the queue lets pending network events through before it starts the next task; otherwise a disconnect that has already happened would go unseen. A render that has started cannot be stopped, so it keeps its place until it ends.
+
+**Form:** exactly one `spec` and one `slots` text field, and one `image` file per image slot, in slot order. Anything missing, repeated, or unknown is a `VALIDATION_ERROR`. File names are ignored.
+
+**Spec:** `inputs` and `typography.iconPath` are deleted before validation, so their contents never matter. The engine validates the rest, exactly as it does for library callers.
+
+**Routing:** `0` slots use `renderHeroBanner`, `1` uses `renderMockup`, and `2..4` use `composeMockup`. A single slot's caption is not drawn, as in the CLI.
+
+**Errors:** user mistakes keep the engine's code and message. Anything that maps to `500` is logged as `studio_request_failed`, and the client gets a general message. A client that left is neither answered nor logged.

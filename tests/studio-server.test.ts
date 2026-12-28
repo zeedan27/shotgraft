@@ -246,15 +246,19 @@ describe("static files and headers", () => {
 		}
 	});
 
-	it("does not serve the render route yet", async () => {
+	it("accepts only POST on the render route", async () => {
 		const reply = await send(port, "/api/render", {
-			method: "POST",
-			headers: {
-				Origin: `http://127.0.0.1:${port}`,
-				"X-Shotgraft-Token": token,
+			headers: { "X-Shotgraft-Token": token },
+		});
+		expect(reply.status).toBe(405);
+		expect(reply.headers.allow).toBe("POST");
+		expect(JSON.parse(reply.body)).toEqual({
+			ok: false,
+			error: {
+				code: "VALIDATION_ERROR",
+				message: "This route only accepts POST.",
 			},
 		});
-		expect(reply.status).toBe(404);
 	});
 });
 

@@ -152,7 +152,7 @@ Not applicable. The Studio adds no external service, secret, webhook, or MCP ser
 
 ## Phase 3: Build Plan
 
-**Status:** Approved by the user 2026-12-28, including the two items at the end of this phase. Slices 1–2 done; Slice 3 is next.
+**Status:** Approved by the user 2026-12-28, including the two items at the end of this phase. Slices 1–3 done; Slice 4 is next. Slice 3 still needs a Node 22 run (CI).
 
 ### Rules for Every Slice
 
@@ -188,10 +188,11 @@ Client code may import `src/contracts/shot-spec.ts`, `src/contracts/readme-text.
   - Files: `src/studio/server/request-guard.ts`, `static-assets.ts`, `server.ts`
   - Loopback bind, Host and Origin checks, token, CSP and other headers, fixed file list, `/api/presets`, 404 and 405 answers, clean close.
   - Tests over real HTTP: wrong or missing Host, Origin, and token; `../` and encoded paths; port in use; no CORS header; unreachable through the machine's network address.
-- [ ] **Slice 3: Render route**
-  - Files: `src/studio/server/upload.ts`, `render-queue.ts`, `render-route.ts`, `server.ts`
+- [x] **Slice 3: Render route**
+  - Files: `src/studio/server/upload.ts`, `render-queue.ts`, `render-route.ts`, `server.ts`, plus `src/renderer/pipeline.ts` for the decoding crash found in review
   - Admit to the queue before reading the body. Parse with Node's built-in `FormData`. Drop a waiting job when its client disconnects. Remove `iconPath` and `inputs` before rendering.
   - From the Slice 2 review: `100-continue` uploads already reach the handler unanswered, so call `writeContinue()` only after admission. Use `renderMockup` for one slot, as the CLI does; `composeMockup` would draw the caption. Replace the test that expects `/api/render` to be `404`.
+  - Consumes `StudioSlotsSchema`, `STUDIO_FORM_FIELDS`, `STUDIO_LIMITS`, and the three library render functions. Produces the working `/api/render`; `startStudioServer` keeps its signature.
   - Tests: decoded pixels equal the library for 0, 1, 2, and 4 slots, terminal text, tilt, and light theme; 25 MB and 105 MB limits; a readable `413`; third simultaneous request gets `429` with `Retry-After`; malformed body; engine error; no files written.
 - [ ] **Slice 4: `shotgraft studio` and the page build**
   - Files: `src/cli/studio-command.ts`, `src/cli.ts`, `src/studio/client/index.html`, `main.tsx`, `App.tsx`

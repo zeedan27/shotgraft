@@ -77,3 +77,15 @@
 - **Local Checks: PASS.** Same steps as `pnpm run check`, in parallel with the timed tests alone: lint, typecheck, build, 12/12 test files, 155/155 tests on Node 26.13.
 - **Timing note:** The timed tests failed once more on the first run after new code, then passed unchanged on every later run. Cause still not confirmed.
 - **Target Acceptance:** NOT PERFORMED. Not pushed, so Node 22 and Linux are untested.
+
+### Slice 3: Render Route (2026-12-28)
+
+- **Built:** `POST /api/render` with a two-place queue, body limits, form parsing, and the three library render functions. Pixels match the library for 0, 1, 2, and 4 slots, terminal text, tilt, and light theme.
+- **Review:** One independent review, then a second round on the fixes. Round one found one Critical, two High, and two Medium problems; all are closed, each with a test shown to fail without its fix.
+- **Postmortem (Critical):** Symptom: a truncated PNG ended the whole process. Root cause: `src/renderer/pipeline.ts` decoded slots alongside the palette step, and nothing handled the slot's rejection when the palette step failed first. The bug predates the Studio and also affected the MCP server. Fix: every slot promise gets a handler, and decode errors become `UNSUPPORTED_FORMAT`. Prevention: rule added to `architecture/renderer.md` §2.
+- **Also fixed:** uploads from departed clients stayed in memory; a client that left during a blocking render still had its own render started; a corrupt image could return `500`.
+- **Ruling:** `src/renderer/pipeline.ts` joined the slice, making five source files, because the route would otherwise ship a crash. Rendered output is unchanged.
+- **Ruling:** an admitted body is read at once, not when its turn comes, because an unread body hides a disconnect. Cost: two uploads can be in memory together.
+- **Local Checks: PASS.** Same steps as `pnpm run check`, run in separate groups: lint, typecheck, build, 13/13 test files, 210/210 tests on Node 26.13.
+- **Timing note:** Two disk-heavy tests timed out once while running beside the 105 MB upload tests. They passed alone three times and in the final run. The project's own `check` runs files one at a time.
+- **Target Acceptance:** NOT PERFORMED. Not pushed, so Node 22 and Linux are untested. Two things to check there: form parsing on Node 22, and the disconnect test, whose three event-loop turns were measured only on Windows.

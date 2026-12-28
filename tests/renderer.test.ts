@@ -449,4 +449,40 @@ describe("Core Headless Rendering Pipeline", () => {
 			`warped 2px horizontal black line should stay crisp dark (got minLum=${minHorizLum.toFixed(1)})`,
 		).toBeLessThanOrEqual(35);
 	});
+
+	it.each([
+		["the default spec", {}],
+		[
+			"fixed palette stops",
+			{ background: { paletteStops: ["#000000", "#ffffff"] } },
+		],
+	])(
+		"rejects an image that fails after its header with %s",
+		async (_name, spec) => {
+			const size = { width: 800, height: 600, channels: 3 as const };
+			const noise = Buffer.alloc(800 * 600 * 3);
+			for (let i = 0, seed = 1; i < noise.length; i++) {
+				seed = (seed * 48271) % 2147483647;
+				noise[i] = seed & 0xff;
+			}
+			const png = await sharp(noise, { raw: size }).png().toBuffer();
+			const truncated = png.subarray(0, png.length / 2);
+
+			const unhandled: unknown[] = [];
+			const record = (reason: unknown) => unhandled.push(reason);
+			process.on("unhandledRejection", record);
+			try {
+				await expectAsyncErrorCode(
+					() => renderMockup(truncated, spec),
+					"UNSUPPORTED_FORMAT",
+				);
+				// The slot decode runs alongside; let it finish failing.
+				await expect(sharp(truncated).raw().toBuffer()).rejects.toThrow();
+				await new Promise((resolve) => setImmediate(resolve));
+			} finally {
+				process.off("unhandledRejection", record);
+			}
+			expect(unhandled).toEqual([]);
+		},
+	);
 });

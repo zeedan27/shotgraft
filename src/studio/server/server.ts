@@ -7,9 +7,12 @@ import {
 	type ShotgraftErrorCode,
 } from "../../contracts/envelopes.js";
 import { listPresets } from "../../contracts/shot-spec.js";
-import { STUDIO_LIMITS, STUDIO_ROUTES } from "../contract.js";
+import { STUDIO_HEADERS, STUDIO_LIMITS, STUDIO_ROUTES } from "../contract.js";
+import { createRenderQueue, type RenderQueue } from "./render-queue.js";
+import { renderErrorStatus, renderRequest } from "./render-route.js";
 import { checkRequest, createSessionToken } from "./request-guard.js";
 import { loadStudioAssets, type StudioAsset } from "./static-assets.js";
+import { declaresTooLarge } from "./upload.js";
 
 const LOOPBACK = "127.0.0.1";
 
@@ -67,11 +70,70 @@ function sendError(
 	sendJson(response, status, errorEnvelope(new ShotgraftError(code, message)));
 }
 
+// The exception text is logged, never sent.
+function sendFailure(response: http.ServerResponse, error: unknown): void {
+	logStderr("error", "studio_request_failed", {
+		message: error instanceof Error ? error.message : String(error),
+	});
+	sendError(response, 500, "RENDER_ERROR", "The Studio request failed.");
+}
+
+async function answerRender(
+	request: http.IncomingMessage,
+	response: http.ServerResponse,
+	queue: RenderQueue,
+	expectsContinue: boolean,
+): Promise<void> {
+	// Not the request's "close": that also fires once a body has been read.
+	const client = new AbortController();
+	const leave = () => client.abort();
+	request.on("error", leave);
+	response.on("close", () => {
+		if (!response.writableFinished) leave();
+	});
+
+	try {
+		const work = queue.admit((inTurn) => {
+			if (expectsContinue && !declaresTooLarge(request)) {
+				response.writeContinue();
+			}
+			return renderRequest(request, client.signal, inTurn);
+		});
+		if (work === null) {
+			response.setHeader("Retry-After", "1");
+			sendError(
+				response,
+				429,
+				"STUDIO_ERROR",
+				"The Studio is busy rendering. Try again in a moment.",
+			);
+			return;
+		}
+		const result = await work;
+		if (client.signal.aborted) return;
+		response.setHeader(STUDIO_HEADERS.width, result.width);
+		response.setHeader(STUDIO_HEADERS.height, result.height);
+		response.setHeader(STUDIO_HEADERS.durationMs, result.durationMs);
+		send(response, 200, "image/png", result.pngBuffer);
+	} catch (error) {
+		// A client that left is neither answered nor logged.
+		if (client.signal.aborted) return;
+		const status = renderErrorStatus(error);
+		if (status === 500) sendFailure(response, error);
+		else sendJson(response, status, errorEnvelope(error));
+	}
+}
+
 function createHandler(
 	session: { port: number; token: string },
 	files: ReadonlyMap<string, StudioAsset>,
-): http.RequestListener {
-	return (request, response) => {
+) {
+	const queue = createRenderQueue();
+	return (
+		request: http.IncomingMessage,
+		response: http.ServerResponse,
+		expectsContinue = false,
+	) => {
 		try {
 			for (const [name, value] of Object.entries(COMMON_HEADERS)) {
 				response.setHeader(name, value);
@@ -95,17 +157,26 @@ function createHandler(
 			// Matched as sent: no decoding or normalising, and nothing reaches the disk.
 			const route = (request.url ?? "").split("?", 1)[0] ?? "";
 			const file = files.get(route);
-			if (file === undefined && route !== STUDIO_ROUTES.presets) {
+			const isRender = route === STUDIO_ROUTES.render;
+			if (file === undefined && route !== STUDIO_ROUTES.presets && !isRender) {
 				sendError(response, 404, "FILE_NOT_FOUND", "There is nothing here.");
 				return;
 			}
-			if (request.method !== "GET") {
-				response.setHeader("Allow", "GET");
+			const method = isRender ? "POST" : "GET";
+			if (request.method !== method) {
+				response.setHeader("Allow", method);
 				sendError(
 					response,
 					405,
 					"VALIDATION_ERROR",
-					"This route only accepts GET.",
+					`This route only accepts ${method}.`,
+				);
+				return;
+			}
+			if (isRender) {
+				// It answers its own errors; this catches a failure to do even that.
+				answerRender(request, response, queue, expectsContinue).catch((error) =>
+					sendFailure(response, error),
 				);
 				return;
 			}
@@ -115,10 +186,7 @@ function createHandler(
 			}
 			send(response, 200, file.contentType, file.body);
 		} catch (error) {
-			logStderr("error", "studio_request_failed", {
-				message: error instanceof Error ? error.message : String(error),
-			});
-			sendError(response, 500, "RENDER_ERROR", "The Studio request failed.");
+			sendFailure(response, error);
 		}
 	};
 }
@@ -176,7 +244,9 @@ export async function startStudioServer(options: {
 	const handler = createHandler(session, files);
 	const server = http.createServer({ requireHostHeader: false }, handler);
 	// Without this, Node invites the client to send the body before any check runs.
-	server.on("checkContinue", handler);
+	server.on("checkContinue", (request, response) =>
+		handler(request, response, true),
+	);
 	session.port = await listen(server, port);
 
 	let closed: Promise<void> | undefined;

@@ -168,6 +168,18 @@ function resolveCanvasDimensions(spec: ShotSpec): {
 	return { baseWidth, baseHeight, outWidth, outHeight };
 }
 
+function toDecodeError(err: unknown): ShotgraftError {
+	if (err instanceof ShotgraftError) return err;
+	const msg = err instanceof Error ? err.message : String(err);
+	if (/pixel limit/i.test(msg)) {
+		return new ShotgraftError("PIXEL_LIMIT_EXCEEDED", msg);
+	}
+	return new ShotgraftError(
+		"UNSUPPORTED_FORMAT",
+		`Unable to decode input image: ${msg}`,
+	);
+}
+
 async function validateImageBuffer(
 	raw: Buffer | Uint8Array,
 	maxW: number,
@@ -226,15 +238,7 @@ async function validateImageBuffer(
 			height: info.height,
 		};
 	} catch (err) {
-		if (err instanceof ShotgraftError) throw err;
-		const msg = err instanceof Error ? err.message : String(err);
-		if (/pixel limit/i.test(msg)) {
-			throw new ShotgraftError("PIXEL_LIMIT_EXCEEDED", msg);
-		}
-		throw new ShotgraftError(
-			"UNSUPPORTED_FORMAT",
-			`Unable to decode input image: ${msg}`,
-		);
+		throw toDecodeError(err);
 	}
 }
 
@@ -374,7 +378,10 @@ async function executePipeline(
 				.resize(targetW, targetH, { fit: "fill" })
 				.ensureAlpha()
 				.raw()
-				.toBuffer();
+				.toBuffer()
+				.catch((err: unknown) => {
+					throw toDecodeError(err);
+				});
 
 			const tr = Math.round(
 				(meta.contentBox.topCornerRadius ?? meta.contentBox.cornerRadius) *
@@ -395,6 +402,10 @@ async function executePipeline(
 				top: Math.round(meta.contentBox.y * scale),
 			};
 		});
+		// A decode can fail while other steps run, or after one of them has
+		// thrown, and an unhandled rejection ends the process. Nothing is
+		// swallowed: Promise.all below still receives the rejection.
+		for (const slot of slotPromises) slot.catch(() => undefined);
 		fastOverlayMeta = { overlaySvg, hasFrontOverlay, slotPromises };
 	}
 

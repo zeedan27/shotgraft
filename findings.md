@@ -120,6 +120,7 @@ An open-source, standalone **"Shots.so for AI Agents & Developers"** — a deter
 | `B-015` | UX/Fix  | CLI `--dark-light` cannot replay a spec file, so a pair needs two commands                                                                                | Low / Next CLI change                                                   | Track A                 |
 | `B-016` | UX/Fix  | `browser-arc` and `browser-chrome` produce identical pixels, so 13 frame names give 12 looks                                                              | Medium / Before the Studio frame strip is built                         | Track B                 |
 | `B-017` | UX/Fix  | A fourth `paletteStops` colour is accepted but never drawn                                                                                                | Low / Next background change                                            | Track B                 |
+| `B-018` | UX/Fix  | A truncated image still renders without an error when colours are fixed and the output is tilted and over 1600 px wide, or is a two-image cascade         | Medium / Next engine change                                             | Track B                 |
 
 ---
 
