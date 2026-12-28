@@ -152,7 +152,7 @@ Not applicable. The Studio adds no external service, secret, webhook, or MCP ser
 
 ## Phase 3: Build Plan
 
-**Status:** Approved by the user 2026-12-28, including the two items at the end of this phase. Slices 1–4 done; Slice 5 is next. CI proved Slices 1–3 on Node 22 and Linux (`784cd28`).
+**Status:** Approved by the user 2026-12-28, including the two items at the end of this phase. Slices 1–4 done; Slice 5 is next. CI proved Slices 1–4 on Node 22 and Linux (`8b825a4`).
 
 ### Rules for Every Slice
 

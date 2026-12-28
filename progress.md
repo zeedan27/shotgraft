@@ -109,5 +109,5 @@ This replaces the "NOT PERFORMED" target status in the pre-Cycle 2 batch and Sli
 - **Biome:** accepts the HTML and CSS files without a config change.
 - **Local Checks: PASS.** Same steps as `pnpm run check`, with the tests run in groups: lint, typecheck, build, 14/14 test files, 247 passed and 2 skipped on Node 26.13.
 - **Timing note:** The 200 ms render test failed six times in a row (269–908 ms) before passing unchanged. The base commit `a91956a`, run alternately with this tree, failed too (333–2,045 ms). The laptop was on battery with a slowed, busy CPU. Two other tests timed out once while the reviewer was using the machine.
-- **Target Acceptance:** NOT PERFORMED. Not pushed, so Node 22 and Linux are untested. The two skipped tests are the compiled `SIGINT` and `SIGTERM` stops, which can only run there.
+- **Target Acceptance:** VERIFIED on `8b825a4`, Ubuntu, Node 22.24.0. `pnpm run check` passed with 249/249 tests in 14 files and none skipped, so the compiled `SIGINT` and `SIGTERM` stops ran there. The production audit and gitleaks were clean. Run: `https://github.com/zeedan27/shotgraft/actions/runs/52381005022`.
 - **[PENDING CO-PILOT VERIFICATION]:** `--open` starting the real default browser on Windows. Tested only with a stand-in.
