@@ -152,7 +152,7 @@ Not applicable. The Studio adds no external service, secret, webhook, or MCP ser
 
 ## Phase 3: Build Plan
 
-**Status:** Approved by the user 2026-12-28, including the two items at the end of this phase. Slices 1–3 done; Slice 4 is next. Slice 3 still needs a Node 22 run (CI).
+**Status:** Approved by the user 2026-12-28, including the two items at the end of this phase. Slices 1–3 done; Slice 4 is next. CI proved Slices 1–3 on Node 22 and Linux (`784cd28`).
 
 ### Rules for Every Slice
 
@@ -238,7 +238,7 @@ Client code may import `src/contracts/shot-spec.ts`, `src/contracts/readme-text.
 
 **Order:** 1 → 2 → 3 → 4, and 1 → 5 → 6. Slice 7 needs 4 and 6; 8–12 follow 7 in order.
 
-**Main risks:** strip renders slowing the preview (measured in Slice 8), browser-safe imports (tested in Slice 1), and upload behaviour on Node 22, the CI version (Slice 3 is not proven until CI runs or Node 22 is used locally).
+**Main risks:** strip renders slowing the preview (measured in Slice 8), browser-safe imports (tested in Slice 1), and upload behaviour on Node 22, the CI version (proven by CI on `784cd28`).
 
 **Before release, not before Slice 1:** smooth shadows (`B-013`) and distinct browser frames (`B-016`), as separate Track B fixes. The Studio picks up the shadow fix without changes; `B-016` also needs the single Browser cell split in two.
 

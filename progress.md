@@ -89,3 +89,11 @@
 - **Local Checks: PASS.** Same steps as `pnpm run check`, run in separate groups: lint, typecheck, build, 13/13 test files, 210/210 tests on Node 26.13.
 - **Timing note:** Two disk-heavy tests timed out once while running beside the 105 MB upload tests. They passed alone three times and in the final run. The project's own `check` runs files one at a time.
 - **Target Acceptance:** NOT PERFORMED. Not pushed, so Node 22 and Linux are untested. Two things to check there: form parsing on Node 22, and the disconnect test, whose three event-loop turns were measured only on Windows.
+
+### CI Proof for Slices 1–3 (2026-12-29)
+
+This replaces the "NOT PERFORMED" target status in the pre-Cycle 2 batch and Slices 1–3 above.
+
+- **Target Acceptance:** VERIFIED on `784cd28`, Ubuntu, Node 22.24.0. `pnpm run check` passed with 210/210 tests in 13 files; the production audit and gitleaks were clean. Run: `https://github.com/zeedan27/shotgraft/actions/runs/52365675245`.
+- **Slice 3 watch items:** Form parsing and the disconnect test both passed. This is one run, so it does not rule out an occasional timing failure in the disconnect test.
+- **Redaction:** Removed a Windows home path from `architecture/archive/cycle-01.md`. It held no secret, and it remains in the public git history.

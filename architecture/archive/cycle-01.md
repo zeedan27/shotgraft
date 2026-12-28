@@ -339,7 +339,7 @@
 
 ### Tooling & Skill Inventory Verification
 
-Verified installed locally in `C:\Users\Zeedan\.gemini\config\skills` and `C:\Users\Zeedan\.agents\skills`:
+Verified installed locally in `~\.gemini\config\skills` and `~\.agents\skills`:
 
 - **Universal Core Skills (5/5):** `scope`, `verification-before-completion`, `systematic-debugging`, `test-driven-development`, `requesting-code-review`.
 - **UI & Frontend Skills (5/5):** `impeccable`, `design-taste-frontend`, `frontend-design`, `web-design-guidelines`, `vercel-react-best-practices`.
