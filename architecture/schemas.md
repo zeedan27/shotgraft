@@ -301,3 +301,13 @@ export type ShotgraftErrorCode =
 - **Retries:** rendering has no side effects, so any request is safe to repeat.
 - **Dark and light pair:** the client sends two requests; `macos-dark` and `macos-light` frames switch with the theme, matching `renderDarkLightPair`.
 - **Invariants:** no outbound connections, no disk writes, and no path parameters. Cycle 1 invariants still apply.
+
+**Server details (pending approval with the Phase 3 plan):**
+
+- **Token:** 32 random bytes per run, placed in a `<meta>` tag of the served page and sent as `X-Shotgraft-Token` on every `/api` request. It is never logged or put in a URL.
+- **Origin:** required and exact on `POST`. On `GET`, checked when present, because browsers omit it for same-origin reads.
+- **Queue:** a request is admitted or refused before its body is read, so refused uploads use no memory.
+- **Oversized body:** answer `413` and discard the remaining bytes, up to a further `105 MB`, then close. Closing at once would hide the error from the browser.
+- **Codes not covered above:** `403` and `429` use `STUDIO_ERROR`; an unknown route returns `404` with `FILE_NOT_FOUND`; a wrong method returns `405` with `VALIDATION_ERROR`.
+- **Ignored fields:** `typography.iconPath` and `inputs` are removed from the spec before rendering.
+- **Headers:** `Cache-Control: no-store` on the page and `/api`; CSP `default-src 'none'` with own-origin scripts, styles, fonts, and connections, `blob:` images, and no framing; `nosniff`; `no-referrer`.

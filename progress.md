@@ -40,4 +40,14 @@
 - **Findings:** Frame options look alike at thumbnail size, so frame previews must crop to the top-left corner. Warm full-size renders took 115–145 ms each. PNG shadows show hard steps (`B-013`).
 - **User choice:** Contact Sheet.
 - **Plan checks against the engine:** Tilted renders took 250–510 ms, so only the Tilt strip renders tilted cells. The CLI rejects `--dark-light` with a spec file (`B-015`). Single-screen renders ignore captions. Pixel comparison showed that single layout drops extra screens, the two browser frames are identical (`B-016`), and a fourth gradient colour is ignored (`B-017`).
-- **Status:** Direction, `DESIGN.md` seed, and screen plan written. Gate 1 approved by the user 2026-12-28. No `src/` changes.
+- **Status:** Direction, `DESIGN.md` seed, and screen plan written. Gate 1 approved by the user 2026-12-28 (`95e2572`). No `src/` changes.
+
+---
+
+## Cycle 2 — Phase 3 Planning (2026-12-28)
+
+- **Phase 2:** Not applicable; no external service.
+- **Upload trial (Node 26.13):** Built-in `FormData` parsed four 25 MB images in 1.5 s at about 580 MB memory. Going over the limit reset the connection before the client saw `413`. Must be repeated on Node 22, the CI version.
+- **Client bundling:** `canonicalizeShotSpecJson` shares a file with renderer imports, so Slice 1 moves it.
+- **Consistency Audit:** Checked the plan against `AGENTS.md`, `findings.md` §7, `schemas.md` §6, `DESIGN.md`, and the screen plan. Fixed: header owned by two slices, licence check before the fonts exist, no source for the spec `name`. No critical or high gaps remain. Two approvals are open (font packages, server details).
+- **Status:** Plan ready; awaiting approval.

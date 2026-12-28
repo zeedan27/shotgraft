@@ -102,6 +102,7 @@ After a restart the session token changes, so reloading is required and unsaved 
 **Saving and copying**
 
 - **Download menu:** PNG, dark and light PNGs, and spec file. The pair downloads two files and switches the macOS frame with the theme.
+- **Name:** a spec's `name` is kept when opened. Otherwise it comes from the first image, or `shotgraft-mockup` without one, cut to 80 characters. Download names use it with unsafe characters replaced.
 - **Copy menu:** render command and GitHub `<picture>` Markdown.
 - The spec stores image names only, so the copy confirmation says to run the command from the folder that holds the images and the spec.
 - The CLI rejects `--dark-light` with a spec file. For a pair, copy two commands using `--theme`, plus `--frame macos-dark` or `macos-light` when a macOS frame is used.
@@ -143,6 +144,110 @@ Measured here on 2026-12-28 with a 1440 × 900 image: 115–270 ms flat and 250�
 
 ---
 
-## Phases 2–5
+## Phase 2: Connections
+
+Not applicable. The Studio adds no external service, secret, webhook, or MCP server.
+
+---
+
+## Phase 3: Build Plan
+
+**Status:** Awaiting user approval. No code before that.
+
+### Rules for Every Slice
+
+1. Update the SOP first, then write a failing test, then the code.
+2. At most five files under `src/` per slice. Run one slice per batch when it has UI, otherwise up to two, then stop.
+3. `pnpm run check` passes with no limit or test weakened, followed by an independent read-only review of the diff.
+4. UI slices are also checked in a real browser against the **compiled** `node dist/cli.js studio`, never only the Vite page.
+5. Update this file and `progress.md`, then commit named files before the next slice.
+6. The `executor` agent writes the code from the slice text; the orchestrator checks the diff and reruns the proof.
+
+**Testing without new test packages:** rules and state live in plain TypeScript modules tested in Node. Components get markup tests through `react-dom/server`. Focus, clipboard, drag, paste, and layout are checked in the browser and recorded in `progress.md`.
+
+### Shared Interfaces
+
+| Interface                                                                                     | Made in | Used in      |
+| --------------------------------------------------------------------------------------------- | ------- | ------------ |
+| `src/studio/contract.ts`: slot schema, route, header, and limit names                         | 1       | 2, 3, 5, 6   |
+| `src/contracts/readme-text.ts`: spec JSON and `<picture>` text, free of Node imports          | 1       | 12           |
+| `startStudioServer({ port, assetsDir }) → { url, close }`                                     | 2       | 3, 4         |
+| `StudioState`, `studioReducer`, `toRenderRequest(state)`                                      | 5       | 6–12         |
+| `stripCells(tab, state)`: names, availability, crop, and the spec for each cell               | 5       | 6, 8         |
+| `RenderScheduler`: one request at a time, preview first, stale results dropped                | 6       | 7, 8, 12     |
+
+Client code may import `src/contracts/shot-spec.ts`, `src/contracts/readme-text.ts`, and `src/studio/contract.ts` only. It must not import `envelopes.ts` values, because that file uses `node:os`.
+
+### Slices
+
+- [ ] **Slice 1: Shared contracts**
+  - Files: `src/contracts/envelopes.ts`, `src/contracts/readme-text.ts`, `src/renderer/readme-assets.ts`, `src/studio/contract.ts`
+  - Add `STUDIO_ERROR` (exit `1`). Move `canonicalizeShotSpecJson` and `generatePictureMarkdown` without changing behaviour; existing exports and tests stay untouched.
+  - Tests: exit code; slot limits (0, 4, 5, text at 32,768 and 32,769 characters); no Node import reachable from the client-safe files.
+- [ ] **Slice 2: Local server and its guards**
+  - Files: `src/studio/server/request-guard.ts`, `static-assets.ts`, `server.ts`
+  - Loopback bind, Host and Origin checks, token, CSP and other headers, fixed file list, `/api/presets`, 404 and 405 answers, clean close.
+  - Tests over real HTTP: wrong or missing Host, Origin, and token; `../` and encoded paths; port in use; no CORS header; unreachable through the machine's network address.
+- [ ] **Slice 3: Render route**
+  - Files: `src/studio/server/upload.ts`, `render-queue.ts`, `render-route.ts`, `server.ts`
+  - Admit to the queue before reading the body. Parse with Node's built-in `FormData`. Drop a waiting job when its client disconnects. Remove `iconPath` and `inputs` before rendering.
+  - Tests: decoded pixels equal the library for 0, 1, 2, and 4 slots, terminal text, tilt, and light theme; 25 MB and 105 MB limits; a readable `413`; third simultaneous request gets `429` with `Retry-After`; malformed body; engine error; no files written.
+- [ ] **Slice 4: `shotgraft studio` and the page build**
+  - Files: `src/cli/studio-command.ts`, `src/cli.ts`, `src/studio/client/index.html`, `main.tsx`, `App.tsx`
+  - Config: `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, new `vite.config.ts`, and the approved React and Vite packages. Build order is `tsup`, then Vite into `dist/studio`, because `tsup` empties `dist`.
+  - Tests: port order and invalid ports; `--open` only when asked; the compiled command serves the page within 1,000 ms and stops on `Ctrl+C`; the npm package contains the page. Confirm Biome accepts the HTML and CSS files; if it needs a config change, ask first.
+- [ ] **Slice 5: State and options**
+  - Files: `src/studio/client/state/studio-state.ts`, `render-request.ts`, `strip-cells.ts`
+  - Every rule in the screen plan that needs no screen: layout switch at two screens, headline-only defaults (`hero-banner`, `readme-hero`), macOS frame following the theme, one Browser cell, disabled tabs, crops, flat cells.
+  - Tests: literal expected specs for each rule, including changing a setting, switching tabs, and changing back.
+- [ ] **Slice 6: Scheduler and API client**
+  - Files: `src/studio/client/api.ts`, `render-scheduler.ts`
+  - Tests with a manual clock and a fake server edge: 150 ms debounce, preview before cells, late results ignored, strip paused by edits, `429` retry, disconnect, failed cell.
+- [ ] **Slice 7: First screenshot to preview**
+  - Files: `src/studio/client/App.tsx`, `Header.tsx`, `EmptyState.tsx`, `Preview.tsx`, `styles.css`
+  - Config: `package.json` and `pnpm-lock.yaml` for the two font packages. Their licence files ship with the page.
+  - Drop, choose, or paste an image; preview with empty, first result, updating, ready, partial error, and disconnected states; Dark/Light switch.
+  - Browser proof: preview within 500 ms; a real server stop shows the disconnected message and a server failure reaches the log.
+- [ ] **Slice 8: Options strip**
+  - Files: `src/studio/client/OptionTabs.tsx`, `OptionStrip.tsx`, `PencilMark.tsx`, `App.tsx`, `styles.css`
+  - Tabs, real renders, keyboard use, pencil mark, and reduced motion.
+  - Browser proof: 3D preview within 800 ms **while Tilt cells are rendering**. If it fails, apply the idle rule in the screen plan.
+- [ ] **Slice 9: Controls**
+  - Files: `src/studio/client/Fields.tsx`, `ControlsPanel.tsx`, `controls.ts`, `App.tsx`, `styles.css`
+  - Every setting in the Tabs table, inline limits, and "All settings".
+  - Tests: every editable `ShotSpec` field has exactly one control, and its limits come from the schema.
+- [ ] **Slice 10: Several screens and terminal text**
+  - Files: `src/studio/client/ScreensPanel.tsx`, `TerminalTextDialog.tsx`, `App.tsx`, `styles.css`
+  - Add, replace, reorder, remove, captions, file rejections, and headline only.
+- [ ] **Slice 11: Open a spec**
+  - Files: `src/studio/client/state/open-spec.ts`, `OpenSpecDialog.tsx`, `App.tsx`, `styles.css`
+  - Matching images by name, missing images, replace warning, and notes for icons, fourth colours, and hidden screens. `quad` survives.
+  - Tests: CLI spec opened and saved again keeps every field except image paths, which become file names.
+- [ ] **Slice 12: Download and copy**
+  - Files: `src/studio/client/state/exports.ts`, `ActionMenus.tsx`, `Header.tsx`, `App.tsx`, `styles.css`
+  - PNG, dark and light pair, spec, commands, Markdown, name conflicts, and blocked clipboard.
+  - Tests: run each copied command through the real CLI and compare decoded pixels with the Studio PNG, including names with spaces and quotes.
+- [ ] **Slice 13: Finish the build**
+  - Files: `src/studio/client/styles.css`, `App.tsx`, plus any one component that fails a check
+  - Window sizes, live announcements, focus order, and contrast. Update `README.md`, `skills/shotgraft/SKILL.md`, and `architecture/maintenance.md`.
+  - Tests in `check`: client JavaScript at most 250 kB gzip; packed npm size at most 1.2 MB; no remote URL loaded by the page.
+- [ ] **Convergence Audit**, then **Phase 3 Checkpoint — STOP**
+
+**Order:** 1 → 2 → 3 → 4, and 1 → 5 → 6. Slice 7 needs 4 and 6; 8–12 follow 7 in order.
+
+**Main risks:** strip renders slowing the preview (measured in Slice 8), browser-safe imports (tested in Slice 1), and upload behaviour on Node 22, the CI version (Slice 3 is not proven until CI runs or Node 22 is used locally).
+
+**Before release, not before Slice 1:** smooth shadows (`B-013`) and distinct browser frames (`B-016`), as separate Track B fixes. The Studio picks up the shadow fix without changes; `B-016` also needs the single Browser cell split in two.
+
+### Needs Approval With This Plan
+
+1. Two more development packages, both OFL-1.1 and copied into the page at build time: `@fontsource-variable/archivo` and `@fontsource/jetbrains-mono`.
+2. The server details listed as pending in `architecture/schemas.md` §6.
+
+**Versions:** pin exact versions. Use the Vite already in the lockfile (`8.4.3`), and choose releases at least 14 days old, because several current ones were published within the last week.
+
+---
+
+## Phases 4–5
 
 _Placeholders. Each is planned on entry._
