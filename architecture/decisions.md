@@ -60,7 +60,7 @@
 
 ## ADR-008: Local-First Studio Reusing the Node Engine
 
-- **Status:** Proposed (awaiting Cycle 2 Phase 1A Checkpoint)
+- **Status:** Accepted (2026-12-28, Cycle 2 Phase 1A Checkpoint)
 - **Context:** ADR-006 expected the Studio to reuse `buildSceneSvg` in the browser. A trial browser bundle fails on Node imports, and the scene SVG does not include 3D perspective, so it cannot match the CLI's PNG output by itself.
 - **Decision:** Ship a loopback-only server that previews and exports through the existing library functions. Move the hosted Studio and the browser-safe engine split (`B-005`) to a later cycle.
 - **Alternatives:** An in-browser renderer now (second render path and parity tests); hosted only (no install, but output may differ from the CLI).

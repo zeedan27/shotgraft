@@ -115,10 +115,15 @@ An open-source, standalone **"Shots.so for AI Agents & Developers"** — a deter
 | `B-010` | Feature | Studio saves directly into the project folder                                                                                                           | Low / User request after the local Studio ships                        | Track A                 |
 | `B-011` | Feature | Studio drag handles for custom perspective corners, and icon upload                                                                                     | Low / User request after the local Studio ships                        | Track A                 |
 | `B-012` | Feature | Expose `canvas.pixelRatio` in the CLI and MCP tools for 2x output                                                                                       | Medium / Next CLI or MCP change                                        | Track A                 |
+| `B-013` | UX/Fix  | Shadows render as three flat stepped rectangles instead of a blur (`renderFastShadowRects`, `src/templates/scene-builder.ts:495`; used by every PNG path) | High / Before the Studio ships, since its preview shows the same pixels | Track B |
+| `B-014` | Feature | Studio undo and redo | Medium / User request after the local Studio ships | Track A |
+| `B-015` | UX/Fix  | CLI `--dark-light` cannot replay a spec file, so a pair needs two commands | Low / Next CLI change | Track A |
+| `B-016` | UX/Fix  | `browser-arc` and `browser-chrome` produce identical pixels, so 13 frame names give 12 looks | Medium / Before the Studio frame strip is built | Track B |
+| `B-017` | UX/Fix  | A fourth `paletteStops` colour is accepted but never drawn | Low / Next background change | Track B |
 
 ---
 
-## 7. Cycle 2 Delta Specification: Local Visual Web Studio (Proposed)
+## 7. Cycle 2 Delta Specification: Local Visual Web Studio (Approved 2026-12-28)
 
 ### Goal
 
@@ -130,7 +135,7 @@ An open-source, standalone **"Shots.so for AI Agents & Developers"** — a deter
 - Edits 1–4 images or terminal text blocks, all five layouts, frames, backgrounds, grain, shadows, tilt presets, canvas, and headline text.
 - Downloads PNG, plus the recommended outputs below.
 
-### Proposed Outputs
+### Outputs
 
 - PNG, or a matched dark and light PNG pair.
 - `.shotspec.json` export and re-open. Browsers hide file locations, so image entries hold only the file name; re-opening asks for those images again.
@@ -161,9 +166,9 @@ Hosted site, accounts, telemetry, saved projects, direct repo writes, custom cor
 
 All other layers keep their Cycle 1 decision.
 
-**New development dependencies needing approval:** `react`, `react-dom`, `vite`, `@vitejs/plugin-react`, `@types/react`, `@types/react-dom`. They are bundled at build time and not installed by package users.
+**New development dependencies (approved 2026-12-28):** `react`, `react-dom`, `vite`, `@vitejs/plugin-react`, `@types/react`, `@types/react-dom`. They are bundled at build time and not installed by package users.
 
-**Config edits needing approval:** `tsconfig.json` (JSX and DOM types), `package.json` build script.
+**Config edits (approved 2026-12-28):** `tsconfig.json` (JSX and DOM types), `package.json` build script.
 
 ### Threat Model Delta
 
@@ -178,4 +183,4 @@ All other layers keep their Cycle 1 decision.
 
 ### Design Surface
 
-One app surface (a tool, not marketing). Proposed Subphase 1B design owner: `impeccable`, already installed. No `DESIGN.md` exists yet, so 1B includes a visual preview for approval.
+One app surface (a tool, not marketing). Subphase 1B design owner: `impeccable`. The user chose the Contact Sheet direction; visual rules live in `DESIGN.md`. Product truth lives in `PRODUCT.md`.

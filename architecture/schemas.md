@@ -284,7 +284,7 @@ export type ShotgraftErrorCode =
 
 ---
 
-## 6. Local Studio Contract (Cycle 2 — Proposed, Not Implemented)
+## 6. Local Studio Contract (Cycle 2 — Approved, Not Implemented)
 
 - **Command:** `shotgraft studio [--port <n>] [--open]`. Port order: `--port`, `SHOTGRAFT_STUDIO_PORT`, then `4321`. Prints the URL; opens a browser only with `--open`. Stops cleanly on `Ctrl+C`.
 - **New error code:** `STUDIO_ERROR` (exit `1`), for example when the port is in use. It never silently picks another port.

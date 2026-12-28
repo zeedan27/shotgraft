@@ -28,5 +28,16 @@
 
 - **Browser probe:** `esbuild --platform=browser` fails on `scene-builder.ts` and `homography.ts` (`node:os`) and on `templates/index.ts` (`node:fs`, `node:path`, `node:url`, `node:os`). `contracts/shot-spec.ts` bundles cleanly. `buildSceneSvg` contains no perspective handling, so SVG alone cannot preview 3D tilt.
 - **User decisions:** Local first; full ShotSpec editing; PNG download plus recommended outputs; fix batch before the Studio.
-- **Ruling:** "Recommended outputs" read as PNG, `.shotspec.json`, and copyable command/Markdown, excluding direct repo writes. To be confirmed at the checkpoint.
-- **Status:** Draft complete, awaiting user confirmation.
+- **Ruling:** "Recommended outputs" read as PNG, `.shotspec.json`, and copyable command/Markdown, excluding direct repo writes. Confirmed at the checkpoint.
+- **Status:** Approved by the user 2026-12-28, including the new development dependencies and config edits.
+
+---
+
+## Cycle 2 — Delta Subphase 1B (2026-12-28)
+
+- **User decisions:** Main use is a developer polishing a README; adding a screenshot shows a finished look first, with fine controls one level deeper; only the wordmark with its orange cursor block is fixed.
+- **Direction round:** The roll assigned Contact Sheet (`seed:0b133bc9fd5cc88c`). Five HTML sketches use real engine renders of a synthetic sample app, and are served on the local decision page.
+- **Findings:** Frame options look alike at thumbnail size, so frame previews must crop to the top-left corner. Warm full-size renders took 115–145 ms each. PNG shadows show hard steps (`B-013`).
+- **User choice:** Contact Sheet.
+- **Plan checks against the engine:** Tilted renders took 250–510 ms, so only the Tilt strip renders tilted cells. The CLI rejects `--dark-light` with a spec file (`B-015`). Single-screen renders ignore captions. Pixel comparison showed that single layout drops extra screens, the two browser frames are identical (`B-016`), and a fourth gradient colour is ignored (`B-017`).
+- **Status:** Direction, `DESIGN.md` seed, and screen plan written. Gate 1 approved by the user 2026-12-28. No `src/` changes.
