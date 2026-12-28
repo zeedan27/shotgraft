@@ -65,3 +65,15 @@
 - **Local Checks: PASS.** The same steps as `pnpm run check`, run in parallel with the timed tests alone: lint, typecheck, build, 11/11 test files, 109/109 tests.
 - **Timing note:** One earlier run missed the render and cold-start limits; three later runs passed with limits unchanged. The cause was not confirmed.
 - **Target Acceptance:** NOT PERFORMED (not pushed).
+- **Commit:** `377f88b`.
+
+### Slice 2: Local Server and Its Guards (2026-12-28)
+
+- **Built:** `src/studio/server/` with the request guard, in-memory static files, `/api/presets`, and clean shutdown. Nothing starts it for users until Slice 4.
+- **Review:** One review against the contract and one from code alone. Neither got past the Host, Origin, or token checks, or read a file. No Critical or High findings.
+- **Fixed from review:** refused uploads were read without limit and were invited by `100 Continue`; a `.woff` file stopped startup; a linked `assets` folder was followed; link refusal and `PUT` without Origin were untested. The follow-up review found that the discard step would have taken bytes Slice 3 needs, so it now runs only when an answer is sent. The orchestrator checked that last change, not the reviewer.
+- **Fault checks:** following links, checking Origin only on `POST`, and listening on every address each made a test fail.
+- **Ruling:** the Windows shared-port case is documented in `architecture/studio.md` and not detected, because the printed URL still works.
+- **Local Checks: PASS.** Same steps as `pnpm run check`, in parallel with the timed tests alone: lint, typecheck, build, 12/12 test files, 155/155 tests on Node 26.13.
+- **Timing note:** The timed tests failed once more on the first run after new code, then passed unchanged on every later run. Cause still not confirmed.
+- **Target Acceptance:** NOT PERFORMED. Not pushed, so Node 22 and Linux are untested.

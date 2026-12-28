@@ -35,3 +35,9 @@
 - `writeFileAtomic(targetPath, data)` ensures parent directories exist (`fs.mkdirSync(..., { recursive: true })`), writes to a sibling `.shotgraft-tmp-<hex>` file with `mode: 0o600`, and atomically renames (`fs.renameSync`) to `targetPath`. Any failure cleans up the temp file in `finally`, leaving any prior target file untouched.
 - `readContainedFile(workspaceRoot, relPath, maxBytes?)` resolves via `resolveContainedPath`, checks `fs.statSync` (missing file → `FILE_NOT_FOUND` exit `1`; directory → `VALIDATION_ERROR` exit `2`; size > `maxBytes` → `PIXEL_LIMIT_EXCEEDED` exit `3`), and reads bytes.
 - `readShotSpecSidecar(workspaceRoot, relPath)` reads the file as untrusted input, parses JSON, and validates through `ShotSpecSchema.safeParse`, failing loudly with `VALIDATION_ERROR` (exit `2`) on malformed JSON or schema violations.
+
+---
+
+## 4. Local Studio Server
+
+Host, Origin, and token checks live in `src/studio/server/`, not here. Their rules are in `architecture/studio.md` §2.

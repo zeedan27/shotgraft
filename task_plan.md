@@ -152,7 +152,7 @@ Not applicable. The Studio adds no external service, secret, webhook, or MCP ser
 
 ## Phase 3: Build Plan
 
-**Status:** Approved by the user 2026-12-28, including the two items at the end of this phase. Slices 1–2 in progress.
+**Status:** Approved by the user 2026-12-28, including the two items at the end of this phase. Slices 1–2 done; Slice 3 is next.
 
 ### Rules for Every Slice
 
@@ -184,17 +184,19 @@ Client code may import `src/contracts/shot-spec.ts`, `src/contracts/readme-text.
   - Files: `src/contracts/envelopes.ts`, `src/contracts/readme-text.ts`, `src/renderer/readme-assets.ts`, `src/security/input-guard.ts`, `src/studio/contract.ts`
   - Add `STUDIO_ERROR` (exit `1`). Move `canonicalizeShotSpecJson` and `generatePictureMarkdown` without changing behaviour; existing exports and tests stay untouched.
   - Tests: exit code; slot limits (0, 4, 5, text at 32,768 and 32,769 characters); no Node import reachable from the client-safe files.
-- [ ] **Slice 2: Local server and its guards**
+- [x] **Slice 2: Local server and its guards**
   - Files: `src/studio/server/request-guard.ts`, `static-assets.ts`, `server.ts`
   - Loopback bind, Host and Origin checks, token, CSP and other headers, fixed file list, `/api/presets`, 404 and 405 answers, clean close.
   - Tests over real HTTP: wrong or missing Host, Origin, and token; `../` and encoded paths; port in use; no CORS header; unreachable through the machine's network address.
 - [ ] **Slice 3: Render route**
   - Files: `src/studio/server/upload.ts`, `render-queue.ts`, `render-route.ts`, `server.ts`
   - Admit to the queue before reading the body. Parse with Node's built-in `FormData`. Drop a waiting job when its client disconnects. Remove `iconPath` and `inputs` before rendering.
+  - From the Slice 2 review: `100-continue` uploads already reach the handler unanswered, so call `writeContinue()` only after admission. Use `renderMockup` for one slot, as the CLI does; `composeMockup` would draw the caption. Replace the test that expects `/api/render` to be `404`.
   - Tests: decoded pixels equal the library for 0, 1, 2, and 4 slots, terminal text, tilt, and light theme; 25 MB and 105 MB limits; a readable `413`; third simultaneous request gets `429` with `Retry-After`; malformed body; engine error; no files written.
 - [ ] **Slice 4: `shotgraft studio` and the page build**
   - Files: `src/cli/studio-command.ts`, `src/cli.ts`, `src/studio/client/index.html`, `main.tsx`, `App.tsx`
   - Config: `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, new `vite.config.ts`, and the approved React and Vite packages. Build order is `tsup`, then Vite into `dist/studio`, because `tsup` empties `dist`.
+  - From the Slice 2 review: set `build.assetsInlineLimit: 0`, because the CSP blocks inlined `data:` files. Keep running if the terminal reading the log goes away; today a refused request then ends the process.
   - Tests: port order and invalid ports; `--open` only when asked; the compiled command serves the page within 1,000 ms and stops on `Ctrl+C`; the npm package contains the page. Confirm Biome accepts the HTML and CSS files; if it needs a config change, ask first.
 - [ ] **Slice 5: State and options**
   - Files: `src/studio/client/state/studio-state.ts`, `render-request.ts`, `strip-cells.ts`
