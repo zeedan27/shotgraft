@@ -12,6 +12,8 @@
   - Renders `renderHeroBanner()` with optional sanitized SVG/PNG `--icon`.
 - `shotgraft presets [--category <cat>] [--json]`
 - `shotgraft mcp [--workspace <dir>]`
+- `shotgraft studio [--port <n>] [--open]`
+  - Runs until stopped. Rules are in `architecture/studio.md` §4.
 
 ---
 

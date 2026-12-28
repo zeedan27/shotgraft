@@ -152,7 +152,7 @@ Not applicable. The Studio adds no external service, secret, webhook, or MCP ser
 
 ## Phase 3: Build Plan
 
-**Status:** Approved by the user 2026-12-28, including the two items at the end of this phase. Slices 1–3 done; Slice 4 is next. CI proved Slices 1–3 on Node 22 and Linux (`784cd28`).
+**Status:** Approved by the user 2026-12-28, including the two items at the end of this phase. Slices 1–4 done; Slice 5 is next. CI proved Slices 1–3 on Node 22 and Linux (`784cd28`).
 
 ### Rules for Every Slice
 
@@ -194,7 +194,7 @@ Client code may import `src/contracts/shot-spec.ts`, `src/contracts/readme-text.
   - From the Slice 2 review: `100-continue` uploads already reach the handler unanswered, so call `writeContinue()` only after admission. Use `renderMockup` for one slot, as the CLI does; `composeMockup` would draw the caption. Replace the test that expects `/api/render` to be `404`.
   - Consumes `StudioSlotsSchema`, `STUDIO_FORM_FIELDS`, `STUDIO_LIMITS`, and the three library render functions. Produces the working `/api/render`; `startStudioServer` keeps its signature.
   - Tests: decoded pixels equal the library for 0, 1, 2, and 4 slots, terminal text, tilt, and light theme; 25 MB and 105 MB limits; a readable `413`; third simultaneous request gets `429` with `Retry-After`; malformed body; engine error; no files written.
-- [ ] **Slice 4: `shotgraft studio` and the page build**
+- [x] **Slice 4: `shotgraft studio` and the page build**
   - Files: `src/cli/studio-command.ts`, `src/cli.ts`, `src/studio/client/index.html`, `main.tsx`, `App.tsx`
   - Config: `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, new `vite.config.ts`, and the approved React and Vite packages. Build order is `tsup`, then Vite into `dist/studio`, because `tsup` empties `dist`.
   - From the Slice 2 review: set `build.assetsInlineLimit: 0`, because the CSP blocks inlined `data:` files. Keep running if the terminal reading the log goes away; today a refused request then ends the process.

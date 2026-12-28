@@ -176,6 +176,17 @@ export function createCli(
 		});
 
 	program
+		.command("studio")
+		.description("Start the local visual Studio on this computer")
+		.option("--port <n>", "Port to listen on (default: 4321)")
+		.option("--open", "Open the Studio in your default browser")
+		.action(async (opts: { port?: string; open?: boolean }) => {
+			const { executeStudioCommand } = await import("./cli/studio-command.js");
+			await executeStudioCommand(opts, { stdout: io.stdout });
+			setExitCode(0);
+		});
+
+	program
 		.command("install")
 		.description("Register shotgraft MCP server in local AI client configs")
 		.requiredOption(

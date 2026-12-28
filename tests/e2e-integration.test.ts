@@ -1,5 +1,11 @@
-import { execFile, execFileSync } from "node:child_process";
+import {
+	type ChildProcessWithoutNullStreams,
+	execFile,
+	execFileSync,
+	spawn,
+} from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -15,10 +21,11 @@ const execFileAsync = promisify(execFile);
 const REPO_ROOT = path.resolve(import.meta.dirname, "..");
 const SRC_ROOT = path.join(REPO_ROOT, "src");
 const DIST_CLI = path.join(REPO_ROOT, "dist", "cli.js");
+const DIST_PAGE = path.join(REPO_ROOT, "dist", "studio", "index.html");
 const SKILL_PATH = path.join(REPO_ROOT, "skills", "shotgraft", "SKILL.md");
 
 function isDistStale(): boolean {
-	if (!fs.existsSync(DIST_CLI)) return true;
+	if (!fs.existsSync(DIST_CLI) || !fs.existsSync(DIST_PAGE)) return true;
 	const distMtime = fs.statSync(DIST_CLI).mtimeMs;
 	const stack = [SRC_ROOT];
 	while (stack.length > 0) {
@@ -100,11 +107,17 @@ async function runCompiledCli(
 
 beforeAll(() => {
 	if (isDistStale()) {
-		execFileSync("pnpm", ["exec", "tsup", "--no-dts"], {
-			cwd: REPO_ROOT,
-			shell: process.platform === "win32",
-			stdio: "pipe",
-		});
+		// tsup empties dist, so the Studio page has to be built again after it.
+		for (const args of [
+			["exec", "tsup", "--no-dts"],
+			["exec", "vite", "build"],
+		]) {
+			execFileSync("pnpm", args, {
+				cwd: REPO_ROOT,
+				shell: process.platform === "win32",
+				stdio: "pipe",
+			});
+		}
 	}
 }, 30_000);
 
@@ -412,4 +425,190 @@ describe("Compiled-Binary E2E & Agent Skill Suite (Slice 10)", () => {
 		expect(installJson.data.dryRun).toBe(true);
 		expect(installJson.data.results).toHaveLength(8);
 	}, 15_000);
+});
+
+interface RunningStudio {
+	child: ChildProcessWithoutNullStreams;
+	url: string;
+	exited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
+}
+
+const studios: ChildProcessWithoutNullStreams[] = [];
+
+function startCompiledStudio(cwd: string): Promise<RunningStudio> {
+	// warn, so that refused requests are written to stderr.
+	const env: NodeJS.ProcessEnv = {
+		...process.env,
+		SHOTGRAFT_LOG_LEVEL: "warn",
+	};
+	delete env.SHOTGRAFT_STUDIO_PORT;
+	const child = spawn(process.execPath, [DIST_CLI, "studio", "--port", "0"], {
+		cwd,
+		env,
+	});
+	studios.push(child);
+	const exited: RunningStudio["exited"] = new Promise((resolve) => {
+		child.on("exit", (code, signal) => resolve({ code, signal }));
+	});
+	return new Promise((resolve, reject) => {
+		let stdout = "";
+		let stderr = "";
+		child.stderr.on("data", (chunk: Buffer) => {
+			stderr += chunk.toString("utf8");
+		});
+		child.stdout.on("data", (chunk: Buffer) => {
+			stdout += chunk.toString("utf8");
+			const url = /running at (http:\/\/127\.0\.0\.1:\d+)\n/.exec(stdout)?.[1];
+			if (url) resolve({ child, url, exited });
+		});
+		exited.then(({ code }) =>
+			reject(new Error(`studio exited with ${code}: ${stderr}`)),
+		);
+	});
+}
+
+function getPage(
+	url: string,
+	headers: Record<string, string> = {},
+): Promise<{ status: number; type: string; body: string }> {
+	return new Promise((resolve, reject) => {
+		http
+			.get(url, { agent: false, headers }, (response) => {
+				let body = "";
+				response.setEncoding("utf8");
+				response.on("data", (chunk) => {
+					body += chunk;
+				});
+				response.on("end", () =>
+					resolve({
+						status: response.statusCode ?? 0,
+						type: response.headers["content-type"] ?? "",
+						body,
+					}),
+				);
+			})
+			.on("error", reject);
+	});
+}
+
+describe("Compiled Studio command and page build", () => {
+	// Registered after the file's cleanup hook, so it runs first: Windows
+	// cannot remove the working directory of a live child.
+	afterEach(async () => {
+		for (const child of studios.splice(0)) {
+			if (child.exitCode === null && child.signalCode === null) {
+				const gone = new Promise((resolve) => child.once("exit", resolve));
+				child.kill("SIGKILL");
+				await gone;
+			}
+		}
+	});
+
+	it("serves the built page and its assets within a second of starting", async () => {
+		const tmpDir = makeTempWorkspace();
+		const times: number[] = [];
+		let url = "";
+		let page = "";
+		for (let run = 0; run < 2; run++) {
+			const start = performance.now();
+			const studio = await startCompiledStudio(tmpDir);
+			const reply = await getPage(studio.url);
+			times.push(performance.now() - start);
+			expect(reply.status).toBe(200);
+			expect(reply.type).toBe("text/html; charset=utf-8");
+			url = studio.url;
+			page = reply.body;
+		}
+		expect(Math.min(...times)).toBeLessThanOrEqual(1000);
+
+		expect(page).toMatch(
+			/<meta name="shotgraft-token" content="[A-Za-z0-9_-]{43}"/,
+		);
+		expect(page).not.toContain("__SHOTGRAFT_TOKEN__");
+		expect(page).not.toContain("data:");
+		expect(page).not.toContain("<style");
+		for (const [, attributes, body] of page.matchAll(
+			/<script\b([^>]*)>([\s\S]*?)<\/script>/g,
+		)) {
+			expect(attributes).toContain("src=");
+			expect(body).toBe("");
+		}
+
+		const references = [
+			...page.matchAll(/<(?:script|link)\b[^>]*?\s(?:src|href)="([^"]+)"/g),
+		].map((match) => match[1] ?? "");
+		expect(references.some((reference) => reference.endsWith(".js"))).toBe(
+			true,
+		);
+		const types: Record<string, string> = {
+			".js": "text/javascript; charset=utf-8",
+			".css": "text/css; charset=utf-8",
+			".svg": "image/svg+xml",
+			".png": "image/png",
+		};
+		for (const reference of references) {
+			const asset = await getPage(`${url}${reference}`);
+			expect([reference, asset.status, asset.type]).toEqual([
+				reference,
+				200,
+				types[path.extname(reference)],
+			]);
+		}
+	}, 15_000);
+
+	// On win32, child.kill ends the process outright, so no handler would run.
+	it.skipIf(process.platform === "win32").each(["SIGINT", "SIGTERM"] as const)(
+		"stops with exit code 0 on %s",
+		async (signal) => {
+			const studio = await startCompiledStudio(makeTempWorkspace());
+			studio.child.kill(signal);
+			expect(await studio.exited).toEqual({ code: 0, signal: null });
+		},
+	);
+
+	it("keeps serving after the reader of its output has gone", async () => {
+		const studio = await startCompiledStudio(makeTempWorkspace());
+		studio.child.stdout.destroy();
+		studio.child.stderr.destroy();
+		for (let attempt = 0; attempt < 5; attempt++) {
+			const refused = await getPage(studio.url, {
+				Origin: "http://evil.example",
+			});
+			expect(refused.status).toBe(403);
+			// Time for the failed log write to surface in the child.
+			await new Promise((resolve) => setTimeout(resolve, 100));
+		}
+		expect((await getPage(studio.url)).status).toBe(200);
+		expect(studio.child.exitCode).toBeNull();
+	}, 15_000);
+
+	it("packs the built page and its licences, without source maps", () => {
+		const output = execFileSync(
+			"npm",
+			["pack", "--dry-run", "--json", "--ignore-scripts"],
+			{
+				cwd: REPO_ROOT,
+				shell: process.platform === "win32",
+				encoding: "utf8",
+				stdio: "pipe",
+			},
+		);
+		// npm returns an array; newer versions key the entries by package name.
+		const parsed = JSON.parse(output) as
+			| { files: { path: string }[] }[]
+			| Record<string, { files: { path: string }[] }>;
+		const files =
+			Object.values(parsed)[0]?.files.map((file) => file.path) ?? [];
+
+		expect(files).toContain("dist/studio/index.html");
+		expect(files).toContain("dist/studio/licenses.md");
+		expect(
+			files.some((file) => /^dist\/studio\/assets\/[^/]+\.js$/.test(file)),
+		).toBe(true);
+		expect(
+			files.filter(
+				(file) => file.startsWith("dist/studio/") && file.endsWith(".map"),
+			),
+		).toEqual([]);
+	}, 30_000);
 });

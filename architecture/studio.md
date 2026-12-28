@@ -72,3 +72,27 @@ Node normally answers a missing Host with a bare `400`. That is turned off (`req
 **Routing:** `0` slots use `renderHeroBanner`, `1` uses `renderMockup`, and `2..4` use `composeMockup`. A single slot's caption is not drawn, as in the CLI.
 
 **Errors:** user mistakes keep the engine's code and message. Anything that maps to `500` is logged as `studio_request_failed`, and the client gets a general message. A client that left is neither answered nor logged.
+
+---
+
+## 4. Command (`shotgraft studio`)
+
+`src/cli/studio-command.ts` chooses the port, starts the server, prints the URL, and waits until it is told to stop.
+
+- **Port:** `--port`, then `SHOTGRAFT_STUDIO_PORT`, then `4321`. Only the first one present is read, and an empty variable counts as absent. The value must be digits from `0` to `65535`; anything else is a `VALIDATION_ERROR` that names its source. `0` asks the system for a free port.
+- **Output:** the URL goes to stdout once the server is listening. The session token is never printed.
+- **`--open`:** starts the system's own opener with the URL as a separate argument, never through a shell. On Windows the opener is named by its full path, because a bare name would run a `rundll32.exe` planted in the current directory. If it fails, the command logs `studio_open_failed` and keeps running, because the URL is already printed. Windows reports only a failure to start the opener, not a missing browser.
+- **Stopping:** `SIGINT` (`Ctrl+C`) or `SIGTERM` closes the server and exits with `0`. Each handler runs once, so a second `Ctrl+C` ends the process at once. A render step that is blocking the process delays both until it ends.
+- **Lost terminal:** a failed write to stdout or stderr is ignored while the Studio runs. Node otherwise ends the process on the first log line after the reader has gone.
+
+---
+
+## 5. Page Build
+
+- `pnpm run build` runs `tsup`, then Vite. The order matters because `tsup` empties `dist`. Any script that runs `tsup` alone also removes the page.
+- Vite builds `src/studio/client/` into `dist/studio/`: `index.html` and a flat `assets/` directory, the only layout the server accepts.
+- `assetsInlineLimit` is `0`, because the CSP blocks `data:` files. Source maps stay off, because the server refuses file types it does not know.
+- `vite.config.ts` sets `NODE_ENV` to `production`. Otherwise the shell's value could publish React's development build, which is twice the size.
+- React is bundled into the page, so it is a development dependency and its licence text ships beside the page. `pnpm audit --prod` therefore does not cover it; see `architecture/maintenance.md` §3.
+- One `tsconfig.json` covers server and page, so browser globals such as `document` also type-check in server code, where they do not exist.
+- The command looks for the page in `studio/` beside its own compiled file, so it needs a build. Running it from `src/` reports `STUDIO_ERROR`.

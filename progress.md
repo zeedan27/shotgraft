@@ -97,3 +97,17 @@ This replaces the "NOT PERFORMED" target status in the pre-Cycle 2 batch and Sli
 - **Target Acceptance:** VERIFIED on `784cd28`, Ubuntu, Node 22.24.0. `pnpm run check` passed with 210/210 tests in 13 files; the production audit and gitleaks were clean. Run: `https://github.com/zeedan27/shotgraft/actions/runs/52365675245`.
 - **Slice 3 watch items:** Form parsing and the disconnect test both passed. This is one run, so it does not rule out an occasional timing failure in the disconnect test.
 - **Redaction:** Removed a Windows home path from `architecture/archive/cycle-01.md`. It held no secret, and it remains in the public git history.
+
+### Slice 4: `shotgraft studio` and the Page Build (2026-12-29)
+
+- **Built:** the `studio` command (port order, `--open`, clean stop) and the Vite build of a minimal React page into `dist/studio`. The page says the editor is not ready; Slices 5–12 fill it.
+- **Compiled-runtime proof (Windows, Node 26.13):** the page mounts in a real browser under the CSP; `/api/presets` answers `200` with the page's token and `403` without it, and the refusal appears in the live log. A real `Ctrl+C` with a browser tab open exits with `0`. A port in use exits with `1` and a bad port with `2`, each with a clear message. Start to page took 603–929 ms over five runs, against a limit of 1,000 ms.
+- **Review:** One independent review: no Critical, one High, one Medium, and several Low findings. The fixes were checked by the orchestrator, not by a second reviewer.
+- **Fixed from review:** on Windows, `--open` could run a `rundll32.exe` planted in the current directory (High); the shell's `NODE_ENV` could publish React's development build (Medium; also found by the orchestrator); the stale-build check ignored the page; two behaviours had no test. `windowsHide` was dropped because it might open the browser hidden.
+- **Fault checks:** removing the write-error listeners, keeping the signal handler while closing, and using a bare opener name each made a test fail. A build with `NODE_ENV=development` now gives the same production page.
+- **Ruling:** Windows opener failures, a delayed stop during a blocking render, browser types in server code, and React outside `pnpm audit --prod` are documented in `architecture/studio.md` and `maintenance.md`, not changed. The full `pnpm audit` is clean.
+- **Biome:** accepts the HTML and CSS files without a config change.
+- **Local Checks: PASS.** Same steps as `pnpm run check`, with the tests run in groups: lint, typecheck, build, 14/14 test files, 247 passed and 2 skipped on Node 26.13.
+- **Timing note:** The 200 ms render test failed six times in a row (269–908 ms) before passing unchanged. The base commit `a91956a`, run alternately with this tree, failed too (333–2,045 ms). The laptop was on battery with a slowed, busy CPU. Two other tests timed out once while the reviewer was using the machine.
+- **Target Acceptance:** NOT PERFORMED. Not pushed, so Node 22 and Linux are untested. The two skipped tests are the compiled `SIGINT` and `SIGTERM` stops, which can only run there.
+- **[PENDING CO-PILOT VERIFICATION]:** `--open` starting the real default browser on Windows. Tested only with a stand-in.

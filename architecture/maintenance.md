@@ -38,7 +38,7 @@
   - **CI:** `.github/workflows/ci.yml` runs `gitleaks/gitleaks-action` (`fetch-depth: 0`, `GITHUB_TOKEN`, `GITLEAKS_ENABLE_COMMENTS="false"`, `GITLEAKS_ENABLE_UPLOAD_ARTIFACT="false"`).
   - _Operational Note:_ If hosted in a **private** GitHub repository, grant `pull-requests: read` on the `gitleaks` job so `gitleaks-action` can list PR commits; GitHub **Organization** repositories additionally require a `GITLEAKS_LICENSE` repository secret.
 - **Dependency Security:**
-  - CI runs `pnpm audit --prod` on every PR and push to `main`.
+  - CI runs `pnpm audit --prod` on every PR and push to `main`. It skips development dependencies, so it does not cover the React code bundled into the Studio page. Only the full audit below does.
   - Pre-release Gate 2 runs `pnpm audit --audit-level=moderate`. Any accepted dev-only waiver must record owner, rationale, and expiry date in `architecture/decisions.md`.
 - **Credential Rotation:**
   - _Maintainer npm publish token:_ Rotate granular npm automation/publish tokens in user-level `~/.npmrc` or GitHub Actions repository secrets (never in workspace `.npmrc`).
