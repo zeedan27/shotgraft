@@ -123,11 +123,4 @@ export function sanitizeSvgContent(svgText: string): string {
 	return svgText;
 }
 
-export function escapeXml(text: string): string {
-	return text
-		.replaceAll("&", "&amp;")
-		.replaceAll("<", "&lt;")
-		.replaceAll(">", "&gt;")
-		.replaceAll('"', "&quot;")
-		.replaceAll("'", "&#39;");
-}
+export { escapeXml } from "../contracts/readme-text.js";

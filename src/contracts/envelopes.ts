@@ -8,7 +8,8 @@ export type ShotgraftErrorCode =
 	| "PIXEL_LIMIT_EXCEEDED"
 	| "FILE_NOT_FOUND"
 	| "RENDER_ERROR"
-	| "INSTALL_ERROR";
+	| "INSTALL_ERROR"
+	| "STUDIO_ERROR";
 
 export const ERROR_EXIT_CODES: Record<ShotgraftErrorCode, number> = {
 	VALIDATION_ERROR: 2,
@@ -19,6 +20,7 @@ export const ERROR_EXIT_CODES: Record<ShotgraftErrorCode, number> = {
 	FILE_NOT_FOUND: 1,
 	RENDER_ERROR: 1,
 	INSTALL_ERROR: 1,
+	STUDIO_ERROR: 1,
 };
 
 export class ShotgraftError extends Error {

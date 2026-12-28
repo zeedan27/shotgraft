@@ -50,4 +50,18 @@
 - **Upload trial (Node 26.13):** Built-in `FormData` parsed four 25 MB images in 1.5 s at about 580 MB memory. Going over the limit reset the connection before the client saw `413`. Must be repeated on Node 22, the CI version.
 - **Client bundling:** `canonicalizeShotSpecJson` shares a file with renderer imports, so Slice 1 moves it.
 - **Consistency Audit:** Checked the plan against `AGENTS.md`, `findings.md` §7, `schemas.md` §6, `DESIGN.md`, and the screen plan. Fixed: header owned by two slices, licence check before the fonts exist, no source for the spec `name`. No critical or high gaps remain. Two approvals are open (font packages, server details).
-- **Status:** Plan ready; awaiting approval.
+- **Status:** Plan, font packages, and server details approved by the user 2026-12-28.
+
+---
+
+## Cycle 2 — Phase 3 Build
+
+### Slice 1: Shared Contracts (2026-12-28)
+
+- **Baseline repair:** `pnpm run check` failed on the planning commits because four Markdown files were not formatted. Fixed in `8501c63`; spacing changes only.
+- **Built:** `STUDIO_ERROR` (exit `1`), the browser-safe `readme-text.ts`, and `src/studio/contract.ts`.
+- **Ruling:** `escapeXml` moved too, because `generatePictureMarkdown` needs it and its old file reaches `node:os`. The old import path still works. This makes five source files instead of four.
+- **Review:** One independent read-only review: no Critical, High, or Medium findings. Two Low test gaps fixed (Node globals such as `process`, and unchecked header names). Both new tests were shown to fail when the fault was introduced.
+- **Local Checks: PASS.** The same steps as `pnpm run check`, run in parallel with the timed tests alone: lint, typecheck, build, 11/11 test files, 109/109 tests.
+- **Timing note:** One earlier run missed the render and cold-start limits; three later runs passed with limits unchanged. The cause was not confirmed.
+- **Target Acceptance:** NOT PERFORMED (not pushed).

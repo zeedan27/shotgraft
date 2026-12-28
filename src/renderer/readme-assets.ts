@@ -1,11 +1,16 @@
+import { generatePictureMarkdown } from "../contracts/readme-text.js";
 import type { ShotSpecInput } from "../contracts/shot-spec.js";
-import { escapeXml } from "../security/input-guard.js";
 import {
 	type RenderMockupInput,
 	type RenderMockupResult,
 	type RenderOptions,
 	renderMockup,
 } from "./pipeline.js";
+
+export {
+	canonicalizeShotSpecJson,
+	generatePictureMarkdown,
+} from "../contracts/readme-text.js";
 
 export interface DarkLightPairOptions extends RenderOptions {
 	darkSrc: string;
@@ -17,42 +22,6 @@ export interface DarkLightPairResult {
 	dark: RenderMockupResult;
 	light: RenderMockupResult;
 	pictureMarkdown: string;
-}
-
-export function generatePictureMarkdown(
-	darkSrc: string,
-	lightSrc: string,
-	alt = "Mockup preview",
-): string {
-	return [
-		"<picture>",
-		`  <source media="(prefers-color-scheme: dark)" srcset="${escapeXml(darkSrc)}">`,
-		`  <source media="(prefers-color-scheme: light)" srcset="${escapeXml(lightSrc)}">`,
-		`  <img alt="${escapeXml(alt)}" src="${escapeXml(lightSrc)}">`,
-		"</picture>",
-	].join("\n");
-}
-
-function sortJsonValue(value: unknown): unknown {
-	if (Array.isArray(value)) {
-		return value.map((item) => sortJsonValue(item));
-	}
-	if (value !== null && typeof value === "object") {
-		const record = value as Record<string, unknown>;
-		const sorted: Record<string, unknown> = {};
-		for (const key of Object.keys(record).sort()) {
-			const v = record[key];
-			if (v !== undefined) {
-				sorted[key] = sortJsonValue(v);
-			}
-		}
-		return sorted;
-	}
-	return value;
-}
-
-export function canonicalizeShotSpecJson(value: unknown): string {
-	return `${JSON.stringify(sortJsonValue(value), null, 2)}\n`;
 }
 
 export async function renderDarkLightPair(

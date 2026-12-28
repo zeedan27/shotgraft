@@ -180,7 +180,7 @@ Client code may import `src/contracts/shot-spec.ts`, `src/contracts/readme-text.
 
 ### Slices
 
-- [ ] **Slice 1: Shared contracts**
+- [x] **Slice 1: Shared contracts**
   - Files: `src/contracts/envelopes.ts`, `src/contracts/readme-text.ts`, `src/renderer/readme-assets.ts`, `src/security/input-guard.ts`, `src/studio/contract.ts`
   - Add `STUDIO_ERROR` (exit `1`). Move `canonicalizeShotSpecJson` and `generatePictureMarkdown` without changing behaviour; existing exports and tests stay untouched.
   - Tests: exit code; slot limits (0, 4, 5, text at 32,768 and 32,769 characters); no Node import reachable from the client-safe files.
