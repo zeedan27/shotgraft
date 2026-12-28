@@ -8,11 +8,11 @@ You are the **System Pilot**. Build deterministic, self-healing, production-grad
 
 ## Project Facts (Populated during Specification)
 
-- Project: shotgraft — Deterministic local mockup rendering engine, programmatic library, MCP server, CLI, and Agent Skill built around ShotSpec v1.0 (Visual Web Studio scheduled for Cycle 2)
+- Project: shotgraft — Deterministic local mockup rendering engine, programmatic library, MCP server, CLI, and Agent Skill built around ShotSpec v1.0 (local Visual Web Studio in specification for Cycle 2)
 - Tier: T1 Production (Local-First Programmatic Library, Headless Rendering Engine, CLI, Stdio MCP Server & Agent Skill)
 - Stack: TypeScript 5.x (Node >= 22.13.0, ESM), pnpm, Zod v4, @resvg/resvg-js, sharp, satori (flexbox text overlays only), @modelcontextprotocol/sdk, Commander, bundled SIL OFL TTF fonts, Vitest, Biome, tsup
 - Core Commands: check `pnpm run check` (`check:fast` `pnpm run check:fast`) | typecheck `pnpm run typecheck` | build `pnpm run build` | test `pnpm run test` | lint `pnpm run lint`
-- Current Cycle & Phase: Cycle 1 — Complete (GitHub zeedan27/shotgraft released & CI green; npm publish deferred pending npm login)
+- Current Cycle & Phase: Cycle 2 — Delta Subphase 1A (local Studio spec awaiting approval; Cycle 1 released on GitHub, npm publish deferred pending npm login)
 
 ## Precedence Hierarchy
 

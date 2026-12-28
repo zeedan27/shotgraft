@@ -281,3 +281,23 @@ export type ShotgraftErrorCode =
    - **Invariant 3:** Zero `Math.random()` calls exist in palette extraction, grain generation, or scene SVG building.
    - **Invariant 4:** `@resvg/resvg-js` always runs with `loadSystemFonts: false` and bundled SIL OFL `.ttf` fonts.
    - **Invariant 5:** `stdout` in `shotgraft mcp` is strictly reserved for MCP JSON-RPC framing.
+
+---
+
+## 6. Local Studio Contract (Cycle 2 — Proposed, Not Implemented)
+
+- **Command:** `shotgraft studio [--port <n>] [--open]`. Port order: `--port`, `SHOTGRAFT_STUDIO_PORT`, then `4321`. Prints the URL; opens a browser only with `--open`. Stops cleanly on `Ctrl+C`.
+- **New error code:** `STUDIO_ERROR` (exit `1`), for example when the port is in use. It never silently picks another port.
+- **Owner:** the server owns rendering; the client imports `ShotSpecSchema` types and never redefines them.
+
+| Route                   | Request                                                                                                                                   | Success                                                                                           |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `GET /` and `/assets/*` | none                                                                                                                                      | Built client files                                                                                |
+| `GET /api/presets`      | none                                                                                                                                      | `{ ok: true, data: PresetCatalog }`                                                               |
+| `POST /api/render`      | `multipart/form-data`: `spec` (ShotSpec JSON), `slots` (ordered list of `{ kind, caption?, text? }`), and one `image` file per image slot | `image/png` with `X-Shotgraft-Width`, `X-Shotgraft-Height`, and `X-Shotgraft-Duration-Ms` headers |
+
+- **Slot routing:** `0` slots use `renderHeroBanner`, `1` uses `renderMockup`, `2..4` use `composeMockup`.
+- **Errors:** the existing `{ ok: false, error }` envelope. `VALIDATION_ERROR` and `UNSUPPORTED_FORMAT` return `400`; `PIXEL_LIMIT_EXCEEDED` returns `413`; failed token, Host, or Origin checks return `403`; a full queue returns `429` with `Retry-After`; `RENDER_ERROR` returns `500`.
+- **Retries:** rendering has no side effects, so any request is safe to repeat.
+- **Dark and light pair:** the client sends two requests; `macos-dark` and `macos-light` frames switch with the theme, matching `renderDarkLightPair`.
+- **Invariants:** no outbound connections, no disk writes, and no path parameters. Cycle 1 invariants still apply.

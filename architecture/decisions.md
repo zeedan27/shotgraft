@@ -57,3 +57,11 @@
 - **Fingerprints:**
   - `f26606dd0a9e0810f0d4dcd074ca72f8c612f317:tests/contracts.test.ts:generic-api-key:270`
   - `f26606dd0a9e0810f0d4dcd074ca72f8c612f317:tests/contracts.test.ts:generic-api-key:301`
+
+## ADR-008: Local-First Studio Reusing the Node Engine
+
+- **Status:** Proposed (awaiting Cycle 2 Phase 1A Checkpoint)
+- **Context:** ADR-006 expected the Studio to reuse `buildSceneSvg` in the browser. A trial browser bundle fails on Node imports, and the scene SVG does not include 3D perspective, so it cannot match the CLI's PNG output by itself.
+- **Decision:** Ship a loopback-only server that previews and exports through the existing library functions. Move the hosted Studio and the browser-safe engine split (`B-005`) to a later cycle.
+- **Alternatives:** An in-browser renderer now (second render path and parity tests); hosted only (no install, but output may differ from the CLI).
+- **Consequences:** Exact CLI parity with one render path. Users need Node to run the Studio.

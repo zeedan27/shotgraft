@@ -101,10 +101,81 @@ An open-source, standalone **"Shots.so for AI Agents & Developers"** — a deter
 
 ## 6. Backlog (Future Cycles)
 
-| ID      | Type    | Item                                                                                                                              | Priority / Revisit Trigger                                     | Target Track            |
-| ------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ----------------------- |
-| `B-001` | Feature | Interactive Visual Web Studio (`shotgraft studio` on `127.0.0.1:4321` + static Vercel/GitHub Pages build reusing `buildSceneSvg`) | High / Cycle 2 immediately after Cycle 1 headless engine ships | Track A (+ Subphase 1B) |
-| `B-002` | Feature | Animated GIF / MP4 terminal & scroll mockup export                                                                                | Medium / `> 10` community requests for animated README demos   | Track A                 |
-| `B-003` | Feature | Direct programmatic integration helper or preset pack for `apigraft` README generation                                            | Medium / After Cycle 1 `v0.1.0` npm publish                    | Track A                 |
-| `B-004` | Feature | Opt-in `--allow-remote` HTTPS screenshot fetching with peer-IP SSRF/DNS-rebinding guard                                           | Low / Explicit CLI operator demand for remote URL framing      | Track A                 |
-| `B-005` | Debt    | Split `ShotgraftError` from `node:os` helper in `src/contracts/envelopes.ts` for zero-Node browser bundling                       | Low / Cycle 2 `B-001` Studio start                             | Track A                 |
+| ID      | Type    | Item                                                                                                                                                    | Priority / Revisit Trigger                                             | Target Track            |
+| ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------- |
+| `B-001` | Feature | Interactive Visual Web Studio (`shotgraft studio` on `127.0.0.1:4321` + static Vercel/GitHub Pages build reusing `buildSceneSvg`)                       | Active in Cycle 2, local Studio only (§7)                              | Track A (+ Subphase 1B) |
+| `B-002` | Feature | Animated GIF / MP4 terminal & scroll mockup export                                                                                                      | Medium / `> 10` community requests for animated README demos           | Track A                 |
+| `B-003` | Feature | Direct programmatic integration helper or preset pack for `apigraft` README generation                                                                  | Medium / After Cycle 1 `v0.1.0` npm publish                            | Track A                 |
+| `B-004` | Feature | Opt-in `--allow-remote` HTTPS screenshot fetching with peer-IP SSRF/DNS-rebinding guard                                                                 | Low / Explicit CLI operator demand for remote URL framing              | Track A                 |
+| `B-005` | Debt    | Split `ShotgraftError` from `node:os` helper in `src/contracts/envelopes.ts` for zero-Node browser bundling                                             | Low / Start of hosted Studio (`B-009`); not needed by the local Studio | Track A                 |
+| `B-006` | UX/Fix  | Replace `"localhost:3000"` fallback in `src/templates/bezels-desktop.ts:171` with blank/subtle placeholder (or CLI hint when `--url` is omitted)        | Done 2026-12-28 (`049dfaa`)                                            | Track B                 |
+| `B-007` | UX/Fix  | Widen diagonal offset/scale in `cascade` layout (`src/templates/scene-builder.ts:323`) so back screens remain clearly visible                           | Done 2026-12-28 (`049dfaa`)                                            | Track B                 |
+| `B-008` | Docs    | Add 2-line tip in `skills/shotgraft/SKILL.md`: reuse existing Playwright/Puppeteer at `deviceScaleFactor: 2` before calling `shotgraft` (zero new deps) | Done 2026-12-28 (`049dfaa`)                                            | Track C                 |
+| `B-009` | Feature | Hosted static Studio with an in-browser render path and CLI parity tests                                                                                | Medium / After the local Studio ships                                  | Track A                 |
+| `B-010` | Feature | Studio saves directly into the project folder                                                                                                           | Low / User request after the local Studio ships                        | Track A                 |
+| `B-011` | Feature | Studio drag handles for custom perspective corners, and icon upload                                                                                     | Low / User request after the local Studio ships                        | Track A                 |
+| `B-012` | Feature | Expose `canvas.pixelRatio` in the CLI and MCP tools for 2x output                                                                                       | Medium / Next CLI or MCP change                                        | Track A                 |
+
+---
+
+## 7. Cycle 2 Delta Specification: Local Visual Web Studio (Proposed)
+
+### Goal
+
+`shotgraft studio` opens a local page where a developer adds screenshots or terminal text, adjusts the mockup visually, and downloads a PNG identical to what the CLI produces.
+
+### Confirmed by the User (2026-12-28)
+
+- Runs locally on `127.0.0.1` using the existing Node engine. No hosted site this cycle.
+- Edits 1–4 images or terminal text blocks, all five layouts, frames, backgrounds, grain, shadows, tilt presets, canvas, and headline text.
+- Downloads PNG, plus the recommended outputs below.
+
+### Proposed Outputs
+
+- PNG, or a matched dark and light PNG pair.
+- `.shotspec.json` export and re-open. Browsers hide file locations, so image entries hold only the file name; re-opening asks for those images again.
+- Copyable `shotgraft render <name>.shotspec.json --out <name>.png` command and GitHub `<picture>` Markdown.
+
+### Non-Goals
+
+Hosted site, accounts, telemetry, saved projects, direct repo writes, custom corner dragging, icon upload, and mobile editing. A re-opened spec keeps its custom `quad`. An `iconPath` is reported as unsupported, never silently dropped.
+
+### Measurable Requirements
+
+- **Parity:** For the same images and spec, decoded Studio PNG pixels equal `renderMockup` / `composeMockup` / `renderHeroBanner` output.
+- **Preview speed (idle machine, 1920×1080 input, 1600×900 output):** updated preview within `500 ms` (2D) and `800 ms` (3D) of the last change, including a `150 ms` debounce.
+- **Startup:** page reachable within `1,000 ms` of running the command.
+- **Stale results:** an older render never replaces a newer one.
+- **States:** empty, loading, success, partial error (last good preview stays visible), and fatal error (server unreachable, with the restart command).
+- **Accessibility:** WCAG 2.1 AA, full keyboard operation, usable from `1024 px` wide.
+- **Package:** no new runtime dependencies; client JavaScript `<= 250 kB` gzip; packed npm size `<= 1.2 MB` (currently `550.7 kB`).
+
+### Layer Changes
+
+| Layer            | Cycle 2 Status | Choice                                                                                                     | Revisit Trigger            |
+| ---------------- | -------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------- |
+| 1 Frontend       | Required       | Client-only React 19 app built by Vite and shipped as static files; no SSR because there is no public page | Hosted Studio (`B-009`)    |
+| 2 APIs & Backend | Required       | `node:http` server as a thin wrapper over the library                                                      | More than one local client |
+| 8 Security       | Required       | Loopback bind, Host and Origin checks, session token, strict CSP                                           | Any non-loopback access    |
+| 9 Rate Limiting  | Lite           | One active render and one waiting; otherwise `429`                                                         | Hosted render API          |
+
+All other layers keep their Cycle 1 decision.
+
+**New development dependencies needing approval:** `react`, `react-dom`, `vite`, `@vitejs/plugin-react`, `@types/react`, `@types/react-dom`. They are bundled at build time and not installed by package users.
+
+**Config edits needing approval:** `tsconfig.json` (JSX and DOM types), `package.json` build script.
+
+### Threat Model Delta
+
+| Threat                                           | Mitigation                                                                                   |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| A website the user visits calls the local server | Random per-run token required on every `/api` request; exact `Origin` match; no CORS headers |
+| DNS rebinding                                    | Reject any `Host` other than `127.0.0.1:<port>` or `localhost:<port>`                        |
+| Access from the network                          | Bind to `127.0.0.1` only; no option to change it                                             |
+| Oversized uploads                                | Existing 25 MB and 64 MP limits per image; `105 MB` total body, enforced while streaming     |
+| Malicious text or spec                           | Same Zod validation and escaping as the CLI; CSP blocks inline and remote scripts            |
+| Reading project files                            | No endpoint accepts a path; static files come from a fixed list                              |
+
+### Design Surface
+
+One app surface (a tool, not marketing). Proposed Subphase 1B design owner: `impeccable`, already installed. No `DESIGN.md` exists yet, so 1B includes a visual preview for approval.
